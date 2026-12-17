@@ -80,7 +80,7 @@ export default function Network() {
           <MapContainer center={[me.lat, me.lng]} zoom={12} className="h-full w-full" scrollWheelZoom>
             <TileLayer attribution='&copy; OpenStreetMap' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
             <Fly to={focus} markers={markers} />
-            <Circle center={[me.lat, me.lng]} radius={250} pathOptions={{ color: '#6366f1', fillOpacity: 0.12, weight: 1 }} />
+            <Circle center={[me.lat, me.lng]} radius={250} pathOptions={{ color: 'rgb(var(--accent-500))', fillOpacity: 0.12, weight: 1 }} />
             <Marker position={[me.lat, me.lng]} icon={youIcon} zIndexOffset={-100}><Popup><b>{me.label}</b></Popup></Marker>
             {list.map((p) => (
               <Marker key={p.id} ref={(r) => { if (r) markers.current[p.id] = r }} position={[p.lat, p.lng]} icon={pinIcon(color(p.qty), { selected: focus?.id === p.id, home: p.id === 'ph1' })} zIndexOffset={focus?.id === p.id ? 1000 : 0} eventHandlers={{ click: () => setFocus(p) }}>
@@ -90,7 +90,7 @@ export default function Network() {
           </MapContainer>
           <div className="absolute bottom-5 left-5 z-[500] flex gap-3 rounded-xl bg-white/90 px-3 py-2 text-xs shadow-lg backdrop-blur dark:bg-slate-900/90">
             {[['#10b98c', 'In stock'], ['#f59e0b', 'Low'], ['#f43f5e', 'Out']].map(([c, l]) => <span key={l} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: c }} />{l}</span>)}
-            <span className="flex items-center gap-1.5"><MapPin size={12} className="text-indigo-500" />{me.label}</span>
+            <span className="flex items-center gap-1.5"><MapPin size={12} className="text-accent-500" />{me.label}</span>
           </div>
         </Card>
       </div>

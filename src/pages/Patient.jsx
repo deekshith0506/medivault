@@ -66,19 +66,19 @@ export default function Patient() {
   return (
     <div>
       {/* hero */}
-      <div className="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-indigo-800 p-6 text-white sm:p-8">
+      <div className="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-accent-800 p-6 text-white sm:p-8">
         <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
-        <Scene3D className="pointer-events-none absolute inset-y-0 right-0 hidden w-1/2 opacity-80 md:block" count={7} xRange={[-2.8, 2.8]} yRange={[0.7, 2.3]} seed={11} fog="#312e81" />
+        <Scene3D className="pointer-events-none absolute inset-y-0 right-0 hidden w-1/2 opacity-80 md:block" count={7} xRange={[-2.8, 2.8]} yRange={[0.7, 2.3]} seed={11} />
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-xl">
             <div className="text-sm text-white/70">Hi {me.name.split(' ')[0]} 👋</div>
             <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">What medicine do you need today?</h1>
             <div className="relative mt-5"><Search size={18} className="absolute left-4 top-3.5 text-slate-400" /><input value={q} onChange={(e) => { setQ(e.target.value); setTab('shop') }} placeholder="Search Paracetamol, insulin, ORS…" className="h-12 w-full rounded-2xl border-0 bg-white pl-11 pr-4 text-slate-900 outline-none ring-4 ring-white/20 placeholder:text-slate-400" /></div>
           </div>
-          <div className="flex gap-3">
-            <div className="rounded-2xl bg-white/10 px-4 py-3 backdrop-blur"><div className="text-xs text-white/70">Active orders</div><div className="font-display text-2xl font-bold">{active.length}</div></div>
-            <div className="rounded-2xl bg-white/10 px-4 py-3 backdrop-blur"><div className="text-xs text-white/70">Your Patient ID</div><div className="font-mono text-xl font-bold tracking-wider">{me.pid}</div><div className="text-[11px] text-white/60">Share with your doctor</div></div>
-            <div className="rounded-2xl bg-white/10 px-4 py-3 backdrop-blur"><div className="text-xs text-white/70">Pickup at</div><div className="flex items-center gap-1 font-semibold"><Store size={15} />MG Road</div><div className="text-[11px] text-white/60">Open 24×7</div></div>
+          <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:gap-3">
+            <div className="rounded-2xl bg-white/10 px-3 py-3 backdrop-blur sm:px-4"><div className="text-xs text-white/70">Active orders</div><div className="font-display text-2xl font-bold">{active.length}</div></div>
+            <div className="rounded-2xl bg-white/10 px-3 py-3 backdrop-blur sm:px-4"><div className="text-xs text-white/70">Patient ID</div><div className="whitespace-nowrap font-mono text-base font-bold tracking-wider sm:text-xl">{me.pid}</div><div className="hidden text-[11px] text-white/60 sm:block">Share with your doctor</div></div>
+            <div className="rounded-2xl bg-white/10 px-3 py-3 backdrop-blur sm:px-4"><div className="text-xs text-white/70">Pickup at</div><div className="flex items-center gap-1 whitespace-nowrap font-semibold"><Store size={15} />MG Road</div><div className="text-[11px] text-white/60">Open 24×7</div></div>
           </div>
         </div>
       </div>
@@ -103,7 +103,7 @@ export default function Patient() {
               {list.map((m, i) => { const st = stock[m.id] || 0; const n = qtyIn(m.id); const [rl, rt] = RX_LABEL[m.schedule]; const alt = st === 0 ? altFor(m.id) : null; return (
                 <Card key={m.id} className="flex animate-fade-up flex-col p-4" style={{ animationDelay: Math.min(i, 12) * 25 + 'ms' }}>
                   <div className="flex items-start gap-3">
-                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-500/15 to-indigo-500/15 text-lg">{{ Tablet: '💊', Capsule: '💊', Injection: '💉', Syrup: '🧴', Inhaler: '🌬️', Powder: '🥤' }[m.form] || '💊'}</div>
+                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-500/15 to-accent-500/15 text-lg">{{ Tablet: '💊', Capsule: '💊', Injection: '💉', Syrup: '🧴', Inhaler: '🌬️', Powder: '🥤' }[m.form] || '💊'}</div>
                     <div className="min-w-0 flex-1"><div className="font-semibold leading-tight">{m.name} <span className="font-normal muted">{m.strength}</span></div><div className="text-xs muted">{m.generic} · {m.form}</div></div>
                   </div>
                   <div className="mt-3 flex items-center gap-2"><Badge tone={rt}>{rl}</Badge></div>

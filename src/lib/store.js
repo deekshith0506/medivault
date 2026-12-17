@@ -13,7 +13,7 @@ function fresh() {
   return {
     medicines: S.MEDICINES, batches: S.seedBatches(), pharmacies: S.PHARMACIES, network: S.seedNetworkStock(),
     transactions: S.seedTransactions(), prescriptions: S.PRESCRIPTIONS, orders: S.ORDERS, schedules: S.SCHEDULES, backups: S.seedBackups(),
-    users: S.USERS, audit: [], outbox: [], feed: [], session: null, theme: 'dark',
+    users: S.USERS, audit: [], outbox: [], feed: [], session: null, theme: 'dark', palette: 'teal',
   }
 }
 
@@ -41,9 +41,13 @@ function emit(broadcast = true) {
   listeners.forEach((l) => l())
   clearTimeout(saveT)
   saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)) } catch {} }, 150)
-  if (broadcast && bc) bc.postMessage({ type: 'sync', state: { ...state, session: undefined, theme: undefined } })
+  if (broadcast && bc) bc.postMessage({ type: 'sync', state: { ...state, session: undefined, theme: undefined, palette: undefined } })
 }
-bc && (bc.onmessage = (e) => { if (e.data?.type === 'sync') { state = { ...state, ...e.data.state, session: state.session, theme: state.theme }; emit(false) } })
+bc && (bc.onmessage = (e) => { if (e.data?.type === 'sync') { state = { ...state, ...e.data.state, session: state.session, theme: state.theme, palette: state.palette }; emit(false) } })
+
+// set by login(); Layout shows a one-time welcome toast and clears it
+export let welcomePending = false
+export const takeWelcome = () => { const w = welcomePending; welcomePending = false; return w }
 
 export function flush() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(state)) } catch {} }
 export const getState = () => state
@@ -67,11 +71,13 @@ export async function login(userId, password) {
     const { error } = await supabase.auth.signInWithPassword({ email: u.email, password })
     if (error) return { ok: false, reason: error.message }
   }
+  welcomePending = true
   set({ session: u, audit: audit(u, 'auth.login', 'ALLOWED', 'Signed in') }); flush(); return { ok: true }
 }
 export function logout() { if (CLOUD) supabase.auth.signOut(); set({ session: null }); flush() }
 export function toggleTheme() { set({ theme: state.theme === 'dark' ? 'light' : 'dark' }) }
-export function resetDemo() { const s = state.session; state = { ...fresh(), session: s, theme: state.theme }; emit() }
+export function setPalette(palette) { set({ palette }); flush() }
+export function resetDemo() { const s = state.session; state = { ...fresh(), session: s, theme: state.theme, palette: state.palette }; emit() }
 
 /** Runs the issue algorithm. Rejected attempts are audited too. */
 export async function issueMedicine({ items, rxRef, patient }) {

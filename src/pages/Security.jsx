@@ -33,7 +33,7 @@ export default function Security() {
           <Card>
             <div className="flex items-center justify-between p-4"><div className="font-semibold">Audit log <span className="text-xs font-normal muted">· {s.audit.length} events</span></div><Tabs value={af} onChange={setAf} tabs={[{ value: 'all', label: 'All' }, { value: 'DENIED', label: 'Denied' }, { value: 'ALLOWED', label: 'Allowed' }]} /></div>
             <div className="max-h-[600px] overflow-auto">
-              <table className="w-full min-w-[640px]"><thead className="sticky top-0 bg-white dark:bg-[#0b1120]"><tr><th className="th">Time</th><th className="th">User</th><th className="th">Action</th><th className="th">Result</th><th className="th">Detail</th></tr></thead>
+              <table className="w-full min-w-[640px]"><thead className="sticky top-0 bg-white dark:bg-ink-900"><tr><th className="th">Time</th><th className="th">User</th><th className="th">Action</th><th className="th">Result</th><th className="th">Detail</th></tr></thead>
                 <tbody>{audit.map((a) => <tr key={a.id} className="tr"><td className="td whitespace-nowrap text-xs muted">{fmtDate(a.at)} {fmtTime(a.at)}</td><td className="td text-sm">{a.user}<div className="text-[11px] muted">{a.role}</div></td><td className="td"><code className="text-xs">{a.action}</code></td><td className="td"><Badge tone={a.status === 'DENIED' ? 'rose' : 'emerald'} dot>{a.status}</Badge></td><td className="td max-w-xs truncate text-xs">{a.detail}</td></tr>)}</tbody></table>
               {!audit.length && <div className="p-10 text-center text-sm muted">No events yet. Sign in as a Doctor and try to dispatch a drug to see a DENIED entry.</div>}
             </div>

@@ -1,16 +1,22 @@
 import { useMemo } from 'react'
+import { motion } from 'framer-motion'
+import { EASE } from '../components/motion.jsx'
+
+const reveal = { initial: { opacity: 0, y: 28 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: '-60px' }, transition: { duration: 0.6, ease: EASE } }
 import { useNavigate } from 'react-router-dom'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Cell, PieChart, Pie } from 'recharts'
 import { IndianRupee, PackageX, Hourglass, Truck, ShieldCheck, Leaf, Activity, ArrowRight, TrendingDown, Download } from 'lucide-react'
 import { useStore } from '../lib/store.js'
 import { computeKPIs, monthlySeries, expiryBuckets, wastageComparison, inr, ago } from '../lib/analytics.js'
 import { Card, CardHeader, Kpi, Badge, PageHeader, Progress, cx } from '../components/ui.jsx'
-import { useChartTheme, PALETTE } from '../components/charts.jsx'
+import { useChartTheme, usePalette, useSeries } from '../components/charts.jsx'
 
 export default function Dashboard() {
   const s = useStore()
   const nav = useNavigate()
   const ct = useChartTheme()
+  const pc = usePalette()
+  const PALETTE = useSeries()
   const k = useMemo(() => computeKPIs(s), [s.batches, s.transactions, s.audit, s.backups])
   const series = useMemo(() => monthlySeries(s.transactions), [s.transactions])
   const buckets = useMemo(() => expiryBuckets(s), [s.batches])
@@ -21,11 +27,11 @@ export default function Dashboard() {
     return Object.entries(m).map(([name, value]) => ({ name, value: Math.round(value) })).sort((a, b) => b.value - a.value)
   }, [s.transactions])
   const prev = series.at(-3)?.dispatched || 1, cur = series.at(-2)?.dispatched || 0
-  const bucketColor = ['#f43f5e', '#f97316', '#f59e0b', '#eab308', '#10b98c', '#10b98c', '#0ea5e9']
+  const bucketColor = ['#f43f5e', '#f97316', '#f59e0b', '#eab308', pc.brandSoft, pc.brand, pc.accent]
 
   return (
     <div>
-      <PageHeader title={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${s.session.name.split(' ')[0]} 👋`} sub="Here's what's happening across your pharmacy network today.">
+      <PageHeader title={<>Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, <span className="text-gradient-strong">{s.session.name.split(' ')[0]}</span> 👋</>} sub="Here's what's happening across your pharmacy network today.">
         <button className="btn-outline" onClick={() => nav('/reports')}><Download size={16} /> Monthly report</button>
         <button className="btn-primary" onClick={() => nav('/inventory')}>Open inventory <ArrowRight size={16} /></button>
       </PageHeader>
@@ -39,22 +45,22 @@ export default function Dashboard() {
         <Kpi label="Saved by FEFO" value={waste.saved} format={inr} icon={Leaf} tone="emerald" hint={`−${waste.pct}% wastage vs FIFO`} delay={300} />
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <motion.div {...reveal} className="mt-4 grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader title="Stock movement" sub="Units dispatched vs received · last 6 months" icon={Activity} right={<Badge tone={cur >= prev ? 'emerald' : 'rose'}>{cur >= prev ? '▲' : '▼'} {Math.abs(((cur - prev) / prev) * 100).toFixed(1)}% last month</Badge>} />
           <div className="h-72 px-2 pb-3 pt-4">
             <ResponsiveContainer>
               <AreaChart data={series} margin={{ left: 0, right: 12 }}>
                 <defs>
-                  <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#10b98c" stopOpacity={0.35} /><stop offset="1" stopColor="#10b98c" stopOpacity={0} /></linearGradient>
-                  <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#6366f1" stopOpacity={0.3} /><stop offset="1" stopColor="#6366f1" stopOpacity={0} /></linearGradient>
+                  <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={pc.brand} stopOpacity={0.35} /><stop offset="1" stopColor={pc.brand} stopOpacity={0} /></linearGradient>
+                  <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={pc.accent} stopOpacity={0.3} /><stop offset="1" stopColor={pc.accent} stopOpacity={0} /></linearGradient>
                 </defs>
                 <CartesianGrid stroke={ct.grid} vertical={false} />
                 <XAxis dataKey="month" stroke={ct.axis} fontSize={12} tickLine={false} axisLine={false} />
                 <YAxis stroke={ct.axis} fontSize={12} tickLine={false} axisLine={false} width={48} />
                 <Tooltip {...ct.tooltip} />
-                <Area type="monotone" dataKey="dispatched" name="Dispatched" stroke="#10b98c" strokeWidth={2.5} fill="url(#g1)" />
-                <Area type="monotone" dataKey="received" name="Received" stroke="#6366f1" strokeWidth={2.5} fill="url(#g2)" />
+                <Area type="monotone" dataKey="dispatched" name="Dispatched" stroke={pc.brand} strokeWidth={2.5} fill="url(#g1)" />
+                <Area type="monotone" dataKey="received" name="Received" stroke={pc.accent} strokeWidth={2.5} fill="url(#g2)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -79,9 +85,9 @@ export default function Dashboard() {
             <div className="text-xs muted">Wastage last 90 days: <b className="text-slate-700 dark:text-slate-200">{k.wastagePct.toFixed(2)}%</b> of units handled</div>
           </div>
         </Card>
-      </div>
+      </motion.div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      <motion.div {...reveal} className="mt-4 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <Card>
           <CardHeader title="Expiry horizon" sub="Stock value by time-to-expiry" icon={Hourglass} />
           <div className="h-64 px-2 pb-3 pt-4">
@@ -121,8 +127,9 @@ export default function Dashboard() {
             {!s.feed.length && <div className="grid h-full place-items-center text-sm muted">Listening for stock events…</div>}
           </div>
         </Card>
-      </div>
+      </motion.div>
 
+      <motion.div {...reveal}>
       <Card className="mt-4">
         <CardHeader title="Reorder suggestions" sub="Below reorder level — sorted by urgency" icon={PackageX} right={<button className="btn-ghost text-xs" onClick={() => nav('/inventory?f=low')}>View all <ArrowRight size={14} /></button>} />
         <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">
@@ -136,6 +143,7 @@ export default function Dashboard() {
           ))}
         </div>
       </Card>
+      </motion.div>
     </div>
   )
 }

@@ -115,9 +115,9 @@ export function ToastProvider({ children }) {
 export function Tabs({ tabs, value, onChange }) {
   const id = useId()
   return (
-    <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-white/5">
+    <div className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-white/5">
       {tabs.map((t) => (
-        <button key={t.value} onClick={() => onChange(t.value)} className={cx('relative flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors', value === t.value ? 'text-slate-900 dark:text-white' : 'muted hover:text-slate-700 dark:hover:text-slate-200')}>
+        <button key={t.value} onClick={() => onChange(t.value)} className={cx('relative flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors', value === t.value ? 'text-slate-900 dark:text-white' : 'muted hover:text-slate-700 dark:hover:text-slate-200')}>
           {value === t.value && <motion.span layoutId={'tab-pill' + id} className="absolute inset-0 rounded-lg bg-white shadow-sm dark:bg-white/10" transition={SPRING} />}
           <span className="relative z-10 flex items-center gap-2">{t.icon && <t.icon size={15} />}{t.label}</span>
         </button>

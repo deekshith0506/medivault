@@ -2,16 +2,23 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: light; }
+:root {
+  color-scheme: light;
+  /* Clinical Teal (default) — overwritten at runtime by src/lib/palettes.js */
+  --brand-50: 240 253 250; --brand-100: 204 251 241; --brand-200: 153 246 228; --brand-300: 94 234 212; --brand-400: 45 212 191; --brand-500: 20 184 166;
+  --brand-600: 13 148 136; --brand-700: 15 118 110; --brand-800: 17 94 89; --brand-900: 19 78 74; --brand-950: 4 47 46;
+  --accent-50: 238 242 255; --accent-100: 224 231 255; --accent-200: 199 210 254; --accent-300: 165 180 252; --accent-400: 129 140 248; --accent-500: 99 102 241;
+  --accent-600: 79 70 229; --accent-700: 67 56 202; --accent-800: 55 48 163; --accent-900: 49 46 129; --accent-950: 30 27 75;
+}
 .dark { color-scheme: dark; }
 html, body, #root { height: 100%; }
 html { scroll-behavior: smooth; }
-::selection { background: rgb(16 185 140 / .25); }
-:focus-visible { outline: 2px solid rgb(16 185 140 / .6); outline-offset: 2px; }
-body { @apply transition-colors duration-300 bg-slate-50 text-slate-800 antialiased dark:bg-[#070b14] dark:text-slate-200; font-feature-settings: 'cv11', 'ss01'; }
+::selection { background: rgb(var(--brand-500) / .25); }
+:focus-visible { outline: 2px solid rgb(var(--brand-500) / .6); outline-offset: 2px; }
+body { @apply transition-colors duration-300 bg-slate-50 text-slate-800 antialiased dark:bg-ink-950 dark:text-slate-200; font-feature-settings: 'cv11', 'ss01'; }
 
 @layer components {
-  .card { @apply rounded-2xl border border-slate-200/80 bg-white/80 backdrop-blur-xl shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-white/[.07] dark:bg-white/[.03]; }
+  .card { @apply relative rounded-2xl border border-slate-200/80 bg-white/80 backdrop-blur-xl shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-white/[.07] dark:bg-white/[.03]; }
   .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none; }
   .btn-primary { @apply btn bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-glow hover:brightness-110; }
   .btn-ghost { @apply btn text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5; }
@@ -27,11 +34,11 @@ body { @apply transition-colors duration-300 bg-slate-50 text-slate-800 antialia
 }
 
 .mesh { background:
-  radial-gradient(60rem 40rem at 10% -10%, rgb(16 185 140 / .10), transparent 60%),
-  radial-gradient(50rem 30rem at 110% 0%, rgb(99 102 241 / .10), transparent 60%); }
+  radial-gradient(60rem 40rem at 10% -10%, rgb(var(--brand-500) / .10), transparent 60%),
+  radial-gradient(50rem 30rem at 110% 0%, rgb(var(--accent-500) / .10), transparent 60%); }
 .dark .mesh { background:
-  radial-gradient(60rem 40rem at 10% -10%, rgb(16 185 140 / .14), transparent 60%),
-  radial-gradient(50rem 30rem at 110% 0%, rgb(99 102 241 / .13), transparent 60%); }
+  radial-gradient(60rem 40rem at 10% -10%, rgb(var(--brand-500) / .14), transparent 60%),
+  radial-gradient(50rem 30rem at 110% 0%, rgb(var(--accent-500) / .13), transparent 60%); }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: rgb(148 163 184 / .3); border-radius: 99px; border: 3px solid transparent; background-clip: content-box; }
@@ -46,13 +53,28 @@ body { @apply transition-colors duration-300 bg-slate-50 text-slate-800 antialia
 .mv-pin svg { position: relative; z-index: 1; display: block; }
 .mv-pin--sel { animation: pinDrop .55s cubic-bezier(.3,1.6,.5,1) both; }
 .mv-pin__pulse { position: absolute; left: 50%; bottom: -8px; width: 44px; height: 16px; margin-left: -22px; border-radius: 50%; background: var(--c); opacity: .5; animation: pinPulse 1.6s ease-out infinite; }
-.mv-you span { display: block; width: 22px; height: 22px; border-radius: 50%; background: #6366f1; border: 3px solid #fff; box-shadow: 0 0 0 0 rgba(99,102,241,.6); animation: youPulse 2s infinite; }
+.mv-you span { display: block; width: 22px; height: 22px; border-radius: 50%; background: rgb(var(--accent-500)); border: 3px solid #fff; box-shadow: 0 0 0 0 rgb(var(--accent-500) / .6); animation: youPulse 2s infinite; }
 @keyframes pinDrop { 0% { transform: translateY(-40px) scale(.6); opacity: 0 } 100% { transform: none; opacity: 1 } }
 @keyframes pinPulse { 0% { transform: scale(.4); opacity: .6 } 100% { transform: scale(1.8); opacity: 0 } }
-@keyframes youPulse { 0% { box-shadow: 0 0 0 0 rgba(99,102,241,.6) } 100% { box-shadow: 0 0 0 16px rgba(99,102,241,0) } }
+@keyframes youPulse { 0% { box-shadow: 0 0 0 0 rgb(var(--accent-500) / .6) } 100% { box-shadow: 0 0 0 16px rgb(var(--accent-500) / 0) } }
 
 /* theme switch: circular reveal (View Transitions API) */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 ::view-transition-old(root) { z-index: 1; }
 ::view-transition-new(root) { z-index: 2; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* cursor spotlight: soft glow + lit border that follow the pointer */
+.card::before, .card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s ease; }
+.card::after { background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(var(--brand-500) / .07), transparent 45%); }
+.card::before { padding: 1px; background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(var(--brand-400) / .55), transparent 50%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.card:hover::before, .card:hover::after { opacity: 1; }
+@media (hover: none) { .card::before, .card::after { display: none; } }
+
+/* animated gradient text */
+.text-gradient { background-image: linear-gradient(90deg, rgb(var(--brand-300)), rgb(var(--accent-300)), rgb(var(--brand-200)), rgb(var(--brand-300))); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: gradient-x 8s ease infinite; }
+.text-gradient-strong { background-image: linear-gradient(90deg, rgb(var(--brand-500)), rgb(var(--accent-500)), rgb(var(--brand-500))); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: gradient-x 6s ease infinite; }
+@keyframes gradient-x { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+
+.no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }

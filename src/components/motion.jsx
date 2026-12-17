@@ -14,7 +14,7 @@ export const pageVariants = {
 /** Thin gradient bar that sweeps across the top on every navigation. */
 export function RouteProgress({ routeKey }) {
   return (
-    <motion.div key={routeKey} className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-gradient-to-r from-brand-400 via-cyan-400 to-indigo-500 shadow-[0_0_12px_rgba(16,185,140,.7)]"
+    <motion.div key={routeKey} className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-gradient-to-r from-brand-400 via-cyan-400 to-accent-500 shadow-[0_0_12px_rgba(16,185,140,.7)]"
       initial={{ scaleX: 0, opacity: 1 }} animate={{ scaleX: 1, opacity: [1, 1, 0] }} transition={{ scaleX: { duration: 0.55, ease: EASE }, opacity: { duration: 0.9, times: [0, 0.7, 1] } }} />
   )
 }

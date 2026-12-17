@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { MotionConfig, motion } from 'framer-motion'
 import { useStore } from './lib/store.js'
+import { applyPalette } from './lib/palettes.js'
 import { can } from './lib/rbac.js'
 import { ToastProvider } from './components/ui.jsx'
 import Layout, { homeFor } from './components/Layout.jsx'
@@ -18,6 +19,8 @@ import UsersPage from './pages/Users.jsx'
 import Forbidden from './pages/Forbidden.jsx'
 import Patient from './pages/Patient.jsx'
 import Doctor from './pages/Doctor.jsx'
+import Splash from './components/Splash.jsx'
+import About from './pages/About.jsx'
 
 // Route guard: RBAC enforced at the router level as well as in actions.
 function Guard({ perm, children }) {
@@ -28,9 +31,12 @@ function Guard({ perm, children }) {
 export default function App() {
   const user = useStore((s) => s.session)
   const theme = useStore((s) => s.theme)
+  const palette = useStore((s) => s.palette)
   useEffect(() => { document.documentElement.classList.toggle('dark', theme === 'dark') }, [theme])
+  useEffect(() => { applyPalette(palette) }, [palette])
   return (
     <MotionConfig reducedMotion="user">
+    <Splash />
     <ToastProvider>
       <HashRouter>
         {!user ? (
@@ -50,6 +56,7 @@ export default function App() {
               <Route path="alerts" element={<Guard perm="alerts.manage"><Alerts /></Guard>} />
               <Route path="security" element={<Guard perm="audit.view"><Security /></Guard>} />
               <Route path="users" element={<Guard perm="users.manage"><UsersPage /></Guard>} />
+              <Route path="about" element={<Guard perm="about.view"><About /></Guard>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

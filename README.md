@@ -14,6 +14,11 @@ npm run dev        # http://localhost:5173
 With no `.env` it runs in **Demo mode**: data is kept in the browser and a simulator pushes live stock changes from 9 nearby pharmacies every few seconds. Open two tabs to see one tab's dispatch show up in the other straight away (BroadcastChannel).
 
 ## UI & motion
+- **Colour system:** four palettes (*Clinical Teal* by default, *Fresh Mint*, *Ocean Blue*, *Royal Violet*) built from full 50–950 colour scales and applied as CSS variables. Pick one with the 🎨 button in the top bar or on the login screen; charts, the map, PDFs and the 3D scene all follow it.
+- **Branded intro:** a short logo animation plays once per browser session.
+- **Spotlight cards:** every card glows softly and lights its border where the cursor is.
+- **About the project page:** an animated architecture diagram, the 10 requirements each linked to their page, the issue-algorithm pipeline and the tech stack. Use it as your viva walkthrough.
+- **Responsive:** tested on a 390 px phone with no sideways scrolling.
 - **3D hero (Three.js):** glossy capsules and tablets float on the login screen and the patient portal header. They follow the mouse and grow when hovered. The scene loads lazily in its own file and switches off automatically when WebGL is missing or the OS has *reduce motion* enabled.
 - **Page transitions:** each page fades and slides in with a slight blur, and a gradient progress bar sweeps across the top on every navigation.
 - **Shared-layout animations:** the sidebar highlight, tabs, role picker and command-palette selection slide between items.

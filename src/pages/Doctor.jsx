@@ -99,9 +99,9 @@ export default function Doctor() {
 
           {patient && (
             <Card className="animate-fade-up overflow-hidden">
-              <div className="bg-gradient-to-br from-brand-500/15 to-indigo-500/10 p-5">
+              <div className="bg-gradient-to-br from-brand-500/15 to-accent-500/10 p-5">
                 <div className="flex items-center gap-3">
-                  <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-brand-400 to-indigo-500 font-bold text-white">{patient.name.split(' ').map((x) => x[0]).slice(0, 2).join('')}</div>
+                  <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-brand-400 to-accent-500 font-bold text-white">{patient.name.split(' ').map((x) => x[0]).slice(0, 2).join('')}</div>
                   <div className="flex-1"><div className="font-display text-lg font-bold">{patient.name}</div><div className="text-xs muted">{patient.age ? `${patient.age} yrs` : ''} {patient.gender === 'M' ? '· Male' : patient.gender === 'F' ? '· Female' : ''}</div></div>
                   <button className="btn-ghost !p-1.5" onClick={() => setPid(null)}><X size={16} /></button>
                 </div>

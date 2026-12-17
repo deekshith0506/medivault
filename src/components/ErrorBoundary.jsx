@@ -16,7 +16,7 @@ export default class ErrorBoundary extends Component {
           <div style={{ fontSize: 44 }}>💊</div>
           <h1 style={{ fontSize: 24, fontWeight: 800, margin: '12px 0 8px' }}>Something went wrong</h1>
           <p style={{ color: '#94a3b8', lineHeight: 1.6 }}>MediVault hit an unexpected error, usually caused by demo data saved by an older version. Resetting the demo data fixes it.</p>
-          <button onClick={this.reset} style={{ marginTop: 20, padding: '12px 22px', borderRadius: 12, border: 0, background: '#059673', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>Reset demo data & reload</button>
+          <button onClick={this.reset} style={{ marginTop: 20, padding: '12px 22px', borderRadius: 12, border: 0, background: '#0d9488', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>Reset demo data & reload</button>
           <details style={{ marginTop: 18, color: '#64748b', fontSize: 12, textAlign: 'left' }}><summary style={{ cursor: 'pointer' }}>Technical details</summary><pre style={{ whiteSpace: 'pre-wrap' }}>{String(this.state.error?.stack || this.state.error)}</pre></details>
         </div>
       </div>

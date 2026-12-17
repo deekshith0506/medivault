@@ -22,6 +22,7 @@ export const PERMISSIONS = {
   'backup.manage':      ['admin'],
   'audit.view':         ['admin'],
   'users.manage':       ['admin'],
+  'about.view':         ['admin', 'pharmacist', 'manager', 'doctor', 'patient'],
 }
 
 export const can = (user, perm) => !!user && user.active !== false && (PERMISSIONS[perm] || []).includes(user.role)
@@ -32,5 +33,5 @@ export const PERM_LABELS = {
   'controlled.issue': 'Dispatch Schedule H1/X', 'prescription.create': 'Write prescriptions', 'scan.use': 'Scanner',
   'network.view': 'Nearby pharmacy stock', 'reports.view': 'View reports', 'reports.export': 'Export reports',
   'alerts.manage': 'Manage email/SMS schedules', 'backup.manage': 'Backup & restore', 'audit.view': 'Audit trail', 'users.manage': 'Manage users & roles', 'doctor.view': "Doctor's desk", 'patients.register': 'Register new patients',
-  'shop.use': 'Patient portal', 'orders.place': 'Place online orders', 'orders.fulfil': 'Fulfil online orders',
+  'shop.use': 'Patient portal', 'about.view': 'About the project', 'orders.place': 'Place online orders', 'orders.fulfil': 'Fulfil online orders',
 }

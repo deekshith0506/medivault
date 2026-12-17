@@ -7,7 +7,8 @@ import * as THREE from 'three'
 // deterministic pseudo-random so the layout is identical on every visit
 function rng(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 } }
 
-const PAIRS = [['#10b98c', '#f8fafc'], ['#6366f1', '#f8fafc'], ['#f59e0b', '#fff7ed'], ['#0ea5e9', '#f8fafc'], ['#ec4899', '#fdf2f8'], ['#14b8a6', '#ecfeff']]
+// colour pairs come from the active palette, plus two warm accents for variety
+const pairsFor = (p) => [[p.brand[500], '#f8fafc'], [p.accent[500], '#f8fafc'], [p.brand[400], p.brand[50]], [p.accent[400], '#f8fafc'], ['#f59e0b', '#fff7ed'], [p.brand[600], '#f1f5f9']]
 
 // shared geometry: a capsule split into two coloured halves
 const R = 0.32, H = 0.5
@@ -58,14 +59,14 @@ function Floater({ item, pointer }) {
   )
 }
 
-function Dust({ count = 160 }) {
+function Dust({ count = 160, color = '#a7f3da' }) {
   const ref = useRef()
   const positions = useMemo(() => { const r = rng(7), a = new Float32Array(count * 3); for (let i = 0; i < count; i++) { a[i * 3] = (r() - 0.5) * 14; a[i * 3 + 1] = (r() - 0.5) * 9; a[i * 3 + 2] = (r() - 0.5) * 6 - 1 } return a }, [count])
   useFrame((_, dt) => { if (ref.current) ref.current.rotation.y += dt * 0.02 })
   return (
     <points ref={ref}>
       <bufferGeometry><bufferAttribute attach="attributes-position" count={count} array={positions} itemSize={3} /></bufferGeometry>
-      <pointsMaterial size={0.035} color="#a7f3da" transparent opacity={0.7} sizeAttenuation depthWrite={false} blending={THREE.AdditiveBlending} />
+      <pointsMaterial size={0.035} color={color} transparent opacity={0.7} sizeAttenuation depthWrite={false} blending={THREE.AdditiveBlending} />
     </points>
   )
 }
@@ -80,10 +81,11 @@ function Rig({ pointer }) {
   return null
 }
 
-export default function PillScene({ count = 18, xRange = [-4.6, 4.6], yRange = [-3, 3], seed = 3, fog = '#022c25', onReady }) {
+export default function PillScene({ palette, count = 18, xRange = [-4.6, 4.6], yRange = [-3, 3], seed = 3, fog, onReady }) {
+  const fogColor = fog || palette.brand[950]
   const pointer = useRef({ x: 0, y: 0 })
   const items = useMemo(() => {
-    const r = rng(seed)
+    const r = rng(seed), PAIRS = pairsFor(palette)
     return Array.from({ length: count }, (_, i) => {
       const [a, b] = PAIRS[i % PAIRS.length]
       const z = -3.4 + r() * 3.1   // keep everything a little behind the focal plane
@@ -97,7 +99,7 @@ export default function PillScene({ count = 18, xRange = [-4.6, 4.6], yRange = [
         matA: mat(a), matB: mat(b),
       }
     })
-  }, [count, seed])
+  }, [count, seed, palette])
 
   useEffect(() => {
     const move = (e) => { pointer.current.x = (e.clientX / window.innerWidth) * 2 - 1; pointer.current.y = -((e.clientY / window.innerHeight) * 2 - 1) }
@@ -108,15 +110,15 @@ export default function PillScene({ count = 18, xRange = [-4.6, 4.6], yRange = [
   return (
     <Canvas dpr={[1, 1.75]} camera={{ position: [0, 0, 7], fov: 45 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} onCreated={() => onReady?.()} style={{ background: 'transparent' }}>
       <ambientLight intensity={0.85} />
-      <hemisphereLight args={['#ffffff', '#064e41', 0.7]} />
+      <hemisphereLight args={['#ffffff', palette.brand[900], 0.7]} />
       <directionalLight position={[4, 6, 5]} intensity={2.4} />
-      <directionalLight position={[-5, -2, 2]} intensity={0.6} color="#a5b4fc" />
-      <pointLight position={[-3, -3, 3]} intensity={18} color="#10b98c" distance={14} />
-      <pointLight position={[4, 2, -2]} intensity={14} color="#818cf8" distance={14} />
-      <fog attach="fog" args={[fog, 6, 13]} />
+      <directionalLight position={[-5, -2, 2]} intensity={0.6} color={palette.accent[300]} />
+      <pointLight position={[-3, -3, 3]} intensity={18} color={palette.brand[500]} distance={14} />
+      <pointLight position={[4, 2, -2]} intensity={14} color={palette.accent[400]} distance={14} />
+      <fog attach="fog" args={[fogColor, 6, 13]} />
       <Rig pointer={pointer} />
       {items.map((it, i) => <Floater key={i} item={it} pointer={pointer} />)}
-      <Dust />
+      <Dust color={palette.brand[200]} />
     </Canvas>
   )
 }

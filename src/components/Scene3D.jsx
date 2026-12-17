@@ -2,6 +2,8 @@
 // entirely when WebGL is unavailable or the user prefers reduced motion.
 import { lazy, Suspense, useState } from 'react'
 import { motion } from 'framer-motion'
+import { useStore } from '../lib/store.js'
+import { getPalette } from '../lib/palettes.js'
 
 const PillScene = lazy(() => import('./PillScene.jsx'))
 
@@ -15,10 +17,11 @@ const OK = canRun3D()
 
 export default function Scene3D({ className, ...props }) {
   const [ready, setReady] = useState(false)
+  const palette = getPalette(useStore((s) => s.palette))
   if (!OK) return null
   return (
     <motion.div className={className} initial={{ opacity: 0 }} animate={{ opacity: ready ? 1 : 0 }} transition={{ duration: 1.2, ease: 'easeOut' }} data-scene3d>
-      <Suspense fallback={null}><PillScene {...props} onReady={() => setReady(true)} /></Suspense>
+      <Suspense fallback={null}><PillScene palette={palette} {...props} onReady={() => setReady(true)} /></Suspense>
     </motion.div>
   )
 }

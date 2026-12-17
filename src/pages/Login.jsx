@@ -6,6 +6,9 @@ import { ROLES } from '../lib/seed.js'
 import { cx } from '../components/ui.jsx'
 import { CLOUD } from '../lib/cloud.js'
 import Scene3D from '../components/Scene3D.jsx'
+import PalettePicker from '../components/PalettePicker.jsx'
+import { switchTheme } from '../components/Layout.jsx'
+import { Sun, Moon } from 'lucide-react'
 import { EASE, SPRING, stagger, rise } from '../components/motion.jsx'
 
 const ROLE_INFO = {
@@ -19,10 +22,10 @@ const FEATURES = [[Zap, 'Live stock sync', 'Realtime across pharmacies'], [ScanL
 
 function Words({ text, className, delay = 0 }) {
   return (
-    <span className={className}>
+    <span>
       {text.split(' ').map((w, i) => (
         <span key={i} className="inline-block overflow-hidden pb-1 align-bottom">
-          <motion.span className="inline-block" initial={{ y: '110%' }} animate={{ y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: delay + i * 0.07 }}>{w}&nbsp;</motion.span>
+          <motion.span className={cx('inline-block', className)} initial={{ y: '110%' }} animate={{ y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: delay + i * 0.07 }}>{w}&nbsp;</motion.span>
         </span>
       ))}
     </span>
@@ -31,6 +34,7 @@ function Words({ text, className, delay = 0 }) {
 
 export default function Login() {
   const users = useStore((s) => s.users)
+  const theme = useStore((s) => s.theme)
   const [sel, setSel] = useState('u1')
   const [loading, setLoading] = useState(false)
   const [pw, setPw] = useState(CLOUD ? '' : 'demo-password')
@@ -41,10 +45,10 @@ export default function Login() {
   const submit = async (e) => { e.preventDefault(); setLoading(true); setErr(''); window.location.hash = '#/'; await new Promise((r) => setTimeout(r, 450)); setLeaving(true); await new Promise((r) => setTimeout(r, 300)); const r = await login(sel, pw); if (!r.ok) { setErr(r.reason); setLoading(false); setLeaving(false) } }
 
   return (
-    <motion.div className="mesh grid min-h-screen bg-slate-50 lg:grid-cols-[1.15fr_1fr] dark:bg-[#070b14]" animate={leaving ? { opacity: 0, scale: 1.02, filter: 'blur(8px)' } : { opacity: 1, scale: 1, filter: 'blur(0px)' }} transition={{ duration: 0.3 }}>
+    <motion.div className="mesh grid min-h-screen bg-slate-50 lg:grid-cols-[1.15fr_1fr] dark:bg-ink-950" animate={leaving ? { opacity: 0, scale: 1.02, filter: 'blur(8px)' } : { opacity: 1, scale: 1, filter: 'blur(0px)' }} transition={{ duration: 0.3 }}>
       {/* ---------- 3D brand panel ---------- */}
       <div className="relative hidden overflow-hidden lg:block">
-        <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_20%_10%,#047860_0%,#064e41_35%,#022c25_70%,#020617_100%)]" />
+        <div className="absolute inset-0 transition-[background] duration-700" style={{ background: 'radial-gradient(120% 90% at 20% 10%, rgb(var(--brand-700)) 0%, rgb(var(--brand-900)) 35%, rgb(var(--brand-950)) 70%, #020617 100%)' }} />
         <div className="absolute inset-0 opacity-[.06]" style={{ backgroundImage: 'linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)', backgroundSize: '44px 44px', maskImage: 'radial-gradient(ellipse at center, black 30%, transparent 75%)' }} />
         <Scene3D className="absolute inset-0" count={13} xRange={[-1.2, 3]} yRange={[1.15, 3.1]} />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#020617] via-[#020617]/40 to-transparent" />
@@ -58,7 +62,7 @@ export default function Login() {
           <div className="mt-auto max-w-xl text-white">
             <h1 className="font-display text-5xl font-extrabold leading-[1.05] tracking-tight xl:text-6xl">
               <Words text="Every tablet tracked." delay={0.2} /><br />
-              <Words text="Zero expiry waste." delay={0.5} className="bg-gradient-to-r from-brand-200 via-cyan-200 to-indigo-200 bg-clip-text text-transparent" />
+              <Words text="Zero expiry waste." delay={0.5} className="text-gradient" />
             </h1>
             <motion.p className="mt-5 text-lg text-white/70" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9, duration: 0.6, ease: EASE }}>Cloud-native medicine management with live network stock, FEFO dispatch, AI prescription reading and automated compliance.</motion.p>
             <motion.div className="mt-10 grid grid-cols-2 gap-3" variants={stagger(0.08)} initial="hidden" animate="show" transition={{ delayChildren: 1.1 }}>
@@ -76,7 +80,11 @@ export default function Login() {
       </div>
 
       {/* ---------- sign-in ---------- */}
-      <div className="flex items-center justify-center p-6">
+      <div className="relative flex items-center justify-center p-6">
+        <div className="absolute right-4 top-4 flex items-center gap-1">
+          <PalettePicker />
+          <button type="button" className="btn-ghost !p-2" onClick={switchTheme} title="Toggle theme" aria-label="Toggle dark mode">{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
+        </div>
         <motion.form onSubmit={submit} className="w-full max-w-md" variants={stagger(0.06)} initial="hidden" animate="show">
           <motion.div variants={rise} className="mb-8 flex items-center gap-2 lg:hidden"><div className="grid h-9 w-9 place-items-center rounded-xl bg-brand-600 text-white"><Pill size={18} /></div><span className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">MediVault</span></motion.div>
           <motion.h2 variants={rise} className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Welcome back</motion.h2>

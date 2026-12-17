@@ -5,11 +5,12 @@ import { useStore, logAllowed, med } from '../lib/store.js'
 import { can } from '../lib/rbac.js'
 import { monthlyReport, inr, fmtDate, toCSV, downloadFile, computeKPIs, stockMap } from '../lib/analytics.js'
 import { Card, CardHeader, Kpi, Badge, PageHeader, Tabs, useToast, SCHEDULE_TONE } from '../components/ui.jsx'
-import { useChartTheme } from '../components/charts.jsx'
+import { useChartTheme, usePalette } from '../components/charts.jsx'
 
 export default function Reports() {
   const s = useStore()
   const ct = useChartTheme()
+  const pc = usePalette()
   const toast = useToast()
   const months = Array.from({ length: 6 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return { y: d.getFullYear(), m: d.getMonth(), label: d.toLocaleString('en-IN', { month: 'long', year: 'numeric' }) } })
   const [sel, setSel] = useState(1)
@@ -26,13 +27,14 @@ export default function Reports() {
   const exportPDF = async () => {
     const { jsPDF } = await import('jspdf'); const { default: autoTable } = await import('jspdf-autotable')
     const doc = new jsPDF()
-    doc.setFillColor(5, 150, 115); doc.rect(0, 0, 210, 28, 'F')
+    const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+    doc.setFillColor(...rgb(pc.raw.brand[600])); doc.rect(0, 0, 210, 28, 'F')
     doc.setTextColor(255); doc.setFontSize(18); doc.text('MediVault · Monthly Report', 14, 13); doc.setFontSize(10); doc.text(`${M.label}  ·  generated ${new Date().toLocaleString('en-IN')}`, 14, 21)
     doc.setTextColor(30); doc.setFontSize(11)
     doc.text(`Units dispatched: ${r.totals.out}   Received: ${r.totals.in}   Disposed: ${r.totals.wasted}   Sales: Rs ${r.totals.value.toLocaleString('en-IN')}`, 14, 38)
-    autoTable(doc, { startY: 44, head: [['Medicine', 'Sch', 'Out', 'In', 'Wasted', 'Value (Rs)']], body: r.usage.filter((u) => u.out || u.in || u.wasted).map((u) => [u.name, u.schedule, u.out, u.in, u.wasted, u.value.toLocaleString('en-IN')]), headStyles: { fillColor: [5, 150, 115] }, styles: { fontSize: 9 } })
+    autoTable(doc, { startY: 44, head: [['Medicine', 'Sch', 'Out', 'In', 'Wasted', 'Value (Rs)']], body: r.usage.filter((u) => u.out || u.in || u.wasted).map((u) => [u.name, u.schedule, u.out, u.in, u.wasted, u.value.toLocaleString('en-IN')]), headStyles: { fillColor: rgb(pc.raw.brand[600]) }, styles: { fontSize: 9 } })
     doc.addPage(); doc.setFontSize(14); doc.text('Stock position', 14, 16)
-    autoTable(doc, { startY: 22, head: [['Medicine', 'In stock', 'Reorder lvl', 'Status']], body: s.medicines.map((m) => [m.name + ' ' + m.strength, stock[m.id] || 0, m.reorderLevel, (stock[m.id] || 0) < m.reorderLevel ? 'REORDER' : 'OK']), headStyles: { fillColor: [99, 102, 241] }, styles: { fontSize: 9 } })
+    autoTable(doc, { startY: 22, head: [['Medicine', 'In stock', 'Reorder lvl', 'Status']], body: s.medicines.map((m) => [m.name + ' ' + m.strength, stock[m.id] || 0, m.reorderLevel, (stock[m.id] || 0) < m.reorderLevel ? 'REORDER' : 'OK']), headStyles: { fillColor: rgb(pc.raw.accent[500]) }, styles: { fontSize: 9 } })
     doc.addPage(); doc.setFontSize(14); doc.text('Compliance', 14, 16)
     autoTable(doc, { startY: 22, head: [['Check', 'Result', 'Status']], body: r.compliance.map((c) => [c.check, c.result, c.pass ? 'PASS' : 'REVIEW']), headStyles: { fillColor: [139, 92, 246] } })
     autoTable(doc, { head: [['Date', 'Controlled drug (H1/X)', 'Qty', 'Rx ref', 'Pharmacist']], body: r.controlled.map((t) => [fmtDate(t.at), med(t.medicineId).name, t.qty, t.ref || '-', s.users.find((u) => u.id === t.by)?.name || t.by]), headStyles: { fillColor: [244, 63, 94] }, styles: { fontSize: 8 } })
@@ -58,10 +60,10 @@ export default function Reports() {
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
         <Card><CardHeader title="Daily dispatch volume" sub={M.label} icon={CalendarClock} />
-          <div className="h-64 px-2 pb-3 pt-4"><ResponsiveContainer><LineChart data={daily}><CartesianGrid stroke={ct.grid} vertical={false} /><XAxis dataKey="day" stroke={ct.axis} fontSize={11} tickLine={false} axisLine={false} /><YAxis stroke={ct.axis} fontSize={11} tickLine={false} axisLine={false} width={40} /><Tooltip {...ct.tooltip} /><Line type="monotone" dataKey="units" stroke="#10b98c" strokeWidth={2.5} dot={false} /></LineChart></ResponsiveContainer></div>
+          <div className="h-64 px-2 pb-3 pt-4"><ResponsiveContainer><LineChart data={daily}><CartesianGrid stroke={ct.grid} vertical={false} /><XAxis dataKey="day" stroke={ct.axis} fontSize={11} tickLine={false} axisLine={false} /><YAxis stroke={ct.axis} fontSize={11} tickLine={false} axisLine={false} width={40} /><Tooltip {...ct.tooltip} /><Line type="monotone" dataKey="units" stroke={pc.brand} strokeWidth={2.5} dot={false} /></LineChart></ResponsiveContainer></div>
         </Card>
         <Card><CardHeader title="Top 8 medicines" sub="By units dispatched" />
-          <div className="h-64 px-2 pb-3 pt-4"><ResponsiveContainer><BarChart data={r.usage.slice(0, 8)} layout="vertical" margin={{ left: 20 }}><CartesianGrid stroke={ct.grid} horizontal={false} /><XAxis type="number" stroke={ct.axis} fontSize={11} tickLine={false} axisLine={false} /><YAxis type="category" dataKey="name" stroke={ct.axis} fontSize={11} tickLine={false} axisLine={false} width={110} /><Tooltip {...ct.tooltip} /><Bar dataKey="out" name="Units" fill="#6366f1" radius={[0, 6, 6, 0]} /></BarChart></ResponsiveContainer></div>
+          <div className="h-64 px-2 pb-3 pt-4"><ResponsiveContainer><BarChart data={r.usage.slice(0, 8)} layout="vertical" margin={{ left: 20 }}><CartesianGrid stroke={ct.grid} horizontal={false} /><XAxis type="number" stroke={ct.axis} fontSize={11} tickLine={false} axisLine={false} /><YAxis type="category" dataKey="name" stroke={ct.axis} fontSize={11} tickLine={false} axisLine={false} width={110} /><Tooltip {...ct.tooltip} /><Bar dataKey="out" name="Units" fill={pc.accent} radius={[0, 6, 6, 0]} /></BarChart></ResponsiveContainer></div>
         </Card>
       </div>
 

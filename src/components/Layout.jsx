@@ -3,13 +3,14 @@ import { NavLink, useOutlet, useNavigate, useLocation } from 'react-router-dom'
 import { flushSync } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { pageVariants, RouteProgress, SPRING, EASE } from './motion.jsx'
-import { LayoutDashboard, Pill, ScanLine, MapPin, FileBarChart2, BellRing, ShieldCheck, Users, Stethoscope, Search, Moon, Sun, LogOut, Bell, Command, Menu, Cloud, HardDrive, Boxes, ShoppingBag, FileSignature } from 'lucide-react'
-import { useStore, logout, toggleTheme, startLive, getState } from '../lib/store.js'
+import { LayoutDashboard, Pill, ScanLine, MapPin, FileBarChart2, BellRing, ShieldCheck, Users, Stethoscope, Search, Moon, Sun, LogOut, Bell, Command, Menu, Cloud, HardDrive, Boxes, ShoppingBag, FileSignature, Info } from 'lucide-react'
+import { useStore, logout, toggleTheme, startLive, getState, takeWelcome } from '../lib/store.js'
 import { can } from '../lib/rbac.js'
 import { ROLES } from '../lib/seed.js'
 import { CLOUD } from '../lib/cloud.js'
 import { ago } from '../lib/analytics.js'
-import { cx, Badge } from './ui.jsx'
+import { cx, Badge, useToast } from './ui.jsx'
+import PalettePicker from './PalettePicker.jsx'
 
 export const NAV = [
   { to: '/doctor', label: "Doctor's Desk", icon: FileSignature, perm: 'doctor.view', group: 'Main' },
@@ -23,6 +24,7 @@ export const NAV = [
   { to: '/alerts', label: 'Email / SMS Alerts', icon: BellRing, perm: 'alerts.manage', group: 'Insights' },
   { to: '/security', label: 'Security & Backup', icon: ShieldCheck, perm: 'audit.view', group: 'Admin' },
   { to: '/users', label: 'Users & Roles', icon: Users, perm: 'users.manage', group: 'Admin' },
+  { to: '/about', label: 'About the project', icon: Info, perm: 'about.view', group: 'Project' },
 ]
 // Theme switch: circular reveal from the click point where the browser supports View Transitions
 export function switchTheme(e) {
@@ -85,11 +87,12 @@ export default function Layout() {
   const signOut = () => { setLeaving(true); setTimeout(logout, 320) }
   const loc = useLocation()
   const outlet = useOutlet()
-  useEffect(() => { startLive() }, [])
+  const toast = useToast()
+  useEffect(() => { startLive(); if (takeWelcome() && user) setTimeout(() => toast({ tone: 'info', title: `Welcome, ${user.name.split(' ')[0]} 👋`, desc: `Signed in as ${(ROLES[user.role] || {}).label || user.role} · your workspace is ready` }), 650) }, [])
   useEffect(() => { setMobile(false); setBell(false) }, [loc.pathname])
   useEffect(() => { const k = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPal((v) => !v) } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [])
   if (!user) return null
-  const groups = ['Main', 'Insights', 'Admin']
+  const groups = ['Main', 'Insights', 'Admin', 'Project']
   const role = ROLES[user.role] || { label: user.role, color: 'slate' }
 
   const side = (layoutKey) => (
@@ -122,18 +125,19 @@ export default function Layout() {
 
   return (
     <>
-      <motion.div className="mesh min-h-screen bg-slate-50 dark:bg-[#070b14]" animate={leaving ? { opacity: 0, scale: 0.985, filter: 'blur(6px)' } : { opacity: 1, scale: 1, filter: 'blur(0px)' }} transition={{ duration: 0.3, ease: 'easeIn' }}>
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200/80 bg-white/70 backdrop-blur-xl lg:block dark:border-white/[.06] dark:bg-[#0a0f1c]/70">{side('d')}</aside>
+      <motion.div className="mesh min-h-screen bg-slate-50 dark:bg-ink-950" animate={leaving ? { opacity: 0, scale: 0.985, filter: 'blur(6px)' } : { opacity: 1, scale: 1, filter: 'blur(0px)' }} transition={{ duration: 0.3, ease: 'easeIn' }}>
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200/80 bg-white/70 backdrop-blur-xl lg:block dark:border-white/[.06] dark:bg-ink-900/70">{side('d')}</aside>
         <AnimatePresence>{mobile && <div className="fixed inset-0 z-40 lg:hidden"><motion.div className="absolute inset-0 bg-black/50" onClick={() => setMobile(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} /><motion.aside className="relative h-full w-64 bg-white dark:bg-slate-950" initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }} transition={SPRING}>{side('m')}</motion.aside></div>}</AnimatePresence>
         <div className="lg:pl-64">
-          <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/60 px-4 backdrop-blur-xl lg:px-8 dark:border-white/[.06] dark:bg-[#070b14]/60">
+          <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/60 px-4 backdrop-blur-xl lg:px-8 dark:border-white/[.06] dark:bg-ink-950/60">
             <button className="btn-ghost !p-2 lg:hidden" onClick={() => setMobile(true)}><Menu size={18} /></button>
-            <button onClick={() => setPal(true)} className="flex h-10 w-full max-w-md items-center gap-2.5 rounded-xl border border-slate-200 bg-white/70 px-3 text-sm text-slate-400 transition hover:border-brand-500/50 dark:border-white/10 dark:bg-white/[.03]">
-              <Search size={16} /><span className="hidden sm:inline">Search medicines, batches, pages…</span><span className="sm:hidden">Search…</span><kbd className="ml-auto hidden items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] sm:flex dark:border-white/10"><Command size={10} />K</kbd>
+            <button onClick={() => setPal(true)} aria-label="Search" className="flex h-10 w-10 shrink-0 items-center justify-center gap-2.5 rounded-xl border sm:w-full sm:max-w-md sm:justify-start border-slate-200 bg-white/70 px-3 text-sm text-slate-400 transition hover:border-brand-500/50 dark:border-white/10 dark:bg-white/[.03]">
+              <Search size={16} /><span className="hidden sm:inline">Search medicines, batches, pages…</span><kbd className="ml-auto hidden items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] sm:flex dark:border-white/10"><Command size={10} />K</kbd>
             </button>
-            <div className="ml-auto flex items-center gap-1.5">
+            <div className="ml-auto flex items-center gap-0.5 sm:gap-1.5">
               <div className="mr-2 hidden items-center gap-2 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 md:flex dark:text-emerald-400"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ring rounded-full bg-emerald-500" /><span className="relative h-2 w-2 rounded-full bg-emerald-500" /></span>LIVE</div>
-              <button className="btn-ghost relative !p-2" onClick={switchTheme} title="Toggle theme"><AnimatePresence mode="wait" initial={false}><motion.span key={theme} className="block" initial={{ rotate: -90, scale: 0.5, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} exit={{ rotate: 90, scale: 0.5, opacity: 0 }} transition={{ duration: 0.25 }}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</motion.span></AnimatePresence></button>
+              <PalettePicker />
+              <button className="btn-ghost relative !p-2" onClick={switchTheme} title="Toggle theme" aria-label="Toggle dark mode"><AnimatePresence mode="wait" initial={false}><motion.span key={theme} className="block" initial={{ rotate: -90, scale: 0.5, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} exit={{ rotate: 90, scale: 0.5, opacity: 0 }} transition={{ duration: 0.25 }}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</motion.span></AnimatePresence></button>
               <div className="relative">
                 <button className="btn-ghost relative !p-2" onClick={() => setBell((v) => !v)}><Bell size={18} />{outbox.length > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-950" />}</button>
                 <AnimatePresence>{bell && (
@@ -148,8 +152,8 @@ export default function Layout() {
                   </motion.div>
                 )}</AnimatePresence>
               </div>
-              <div className="ml-2 flex items-center gap-3 border-l border-slate-200 pl-3 dark:border-white/10">
-                <div className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-brand-400 to-indigo-500 text-sm font-bold text-white">{user.name.split(' ').map((x) => x[0]).slice(0, 2).join('')}</div>
+              <div className="ml-1 flex items-center gap-2 border-l border-slate-200 pl-2 sm:ml-2 sm:gap-3 sm:pl-3 dark:border-white/10">
+                <div className="hidden h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-brand-400 to-accent-500 text-sm font-bold text-white sm:grid">{user.name.split(' ').map((x) => x[0]).slice(0, 2).join('')}</div>
                 <div className="hidden leading-tight md:block"><div className="text-sm font-semibold">{user.name}</div><Badge tone={role.color === 'emerald' ? 'emerald' : role.color}>{role.label}</Badge></div>
                 <button className="btn-ghost !p-2" onClick={signOut} title="Sign out"><LogOut size={17} /></button>
               </div>
