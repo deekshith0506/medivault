@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, ShoppingBag, Plus, Minus, Trash2, Upload, FileCheck2, MapPin, Package, CheckCircle2, Clock, XCircle, ClipboardList, Store, ShieldAlert, Repeat, Navigation, Bell, Wand2, Loader2 } from 'lucide-react'
 import { readHandwritingFree } from '../lib/rxreader.js'
 import { useStore, placeOrder, cancelOrder, med } from '../lib/store.js'
@@ -25,7 +25,9 @@ export default function Patient() {
   const toast = useToast()
   const me = s.session
   const [tab, setTab] = useState('shop')
-  const [q, setQ] = useState('')
+  const [params] = useSearchParams()
+  const [q, setQ] = useState(params.get('q') || '')
+  useEffect(() => { const v = params.get('q'); if (v != null) { setQ(v); setTab('shop') } }, [params])
   const [cat, setCat] = useState('All')
   const [cart, setCart] = useState([])
   const [rxRef, setRxRef] = useState('')

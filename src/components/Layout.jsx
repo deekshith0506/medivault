@@ -47,7 +47,7 @@ function Palette({ open, onClose }) {
   const medicines = useStore((s) => s.medicines)
   const items = useMemo(() => {
     const pages = NAV.filter((n) => can(user, n.perm)).map((n) => ({ label: n.label, sub: 'Page', icon: n.icon, go: n.to }))
-    const meds = medicines.map((m) => ({ label: m.name, sub: `${m.strength} · ${m.category} · Sch ${m.schedule}`, icon: Pill, go: `/inventory?q=${encodeURIComponent(m.name)}` }))
+    const meds = medicines.map((m) => ({ label: m.name, sub: `${m.strength} · ${m.category} · Sch ${m.schedule}`, icon: Pill, go: `${can(user, 'inventory.view') ? '/inventory' : can(user, 'shop.use') ? '/shop' : '/network'}?q=${encodeURIComponent(m.name)}` }))
     const all = [...pages, ...meds]
     return q ? all.filter((x) => (x.label + x.sub).toLowerCase().includes(q.toLowerCase())).slice(0, 9) : pages
   }, [q, user, medicines])
