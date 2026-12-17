@@ -1,0 +1,49 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+html, body, #root { height: 100%; }
+body { @apply bg-slate-50 text-slate-800 antialiased dark:bg-[#070b14] dark:text-slate-200; font-feature-settings: 'cv11', 'ss01'; }
+
+@layer components {
+  .card { @apply rounded-2xl border border-slate-200/80 bg-white/80 backdrop-blur-xl shadow-[0_1px_2px_rgba(0,0,0,.04)] dark:border-white/[.07] dark:bg-white/[.03]; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none; }
+  .btn-primary { @apply btn bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-glow hover:brightness-110; }
+  .btn-ghost { @apply btn text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5; }
+  .btn-outline { @apply btn border border-slate-200 bg-white hover:bg-slate-50 dark:border-white/10 dark:bg-white/[.03] dark:hover:bg-white/[.07]; }
+  .btn-danger { @apply btn bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 dark:text-rose-400; }
+  .input { @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 dark:border-white/10 dark:bg-white/[.04]; }
+  .label { @apply mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400; }
+  .h-title { @apply font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white; }
+  .muted { @apply text-slate-500 dark:text-slate-400; }
+  .th { @apply px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400; }
+  .td { @apply px-4 py-3 text-sm; }
+  .tr { @apply border-t border-slate-100 transition hover:bg-slate-50/70 dark:border-white/5 dark:hover:bg-white/[.02]; }
+}
+
+.mesh { background:
+  radial-gradient(60rem 40rem at 10% -10%, rgb(16 185 140 / .10), transparent 60%),
+  radial-gradient(50rem 30rem at 110% 0%, rgb(99 102 241 / .10), transparent 60%); }
+.dark .mesh { background:
+  radial-gradient(60rem 40rem at 10% -10%, rgb(16 185 140 / .14), transparent 60%),
+  radial-gradient(50rem 30rem at 110% 0%, rgb(99 102 241 / .13), transparent 60%); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgb(148 163 184 / .3); border-radius: 99px; border: 3px solid transparent; background-clip: content-box; }
+.leaflet-container { font-family: inherit; border-radius: 1rem; }
+.dark .leaflet-tile { filter: brightness(.75) invert(1) contrast(.9) hue-rotate(200deg) saturate(.4); }
+.dark .leaflet-popup-content-wrapper, .dark .leaflet-popup-tip { background: #0f172a; color: #e2e8f0; }
+@media print { aside, header, .no-print { display: none !important; } main { padding: 0 !important; } .card { border: 1px solid #ddd; } }
+
+/* map pins */
+.mv-pin { position: relative; filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); transition: transform .2s; transform-origin: 50% 100%; }
+.mv-pin:hover { transform: scale(1.12); }
+.mv-pin svg { position: relative; z-index: 1; display: block; }
+.mv-pin--sel { animation: pinDrop .55s cubic-bezier(.3,1.6,.5,1) both; }
+.mv-pin__pulse { position: absolute; left: 50%; bottom: -8px; width: 44px; height: 16px; margin-left: -22px; border-radius: 50%; background: var(--c); opacity: .5; animation: pinPulse 1.6s ease-out infinite; }
+.mv-you span { display: block; width: 22px; height: 22px; border-radius: 50%; background: #6366f1; border: 3px solid #fff; box-shadow: 0 0 0 0 rgba(99,102,241,.6); animation: youPulse 2s infinite; }
+@keyframes pinDrop { 0% { transform: translateY(-40px) scale(.6); opacity: 0 } 100% { transform: none; opacity: 1 } }
+@keyframes pinPulse { 0% { transform: scale(.4); opacity: .6 } 100% { transform: scale(1.8); opacity: 0 } }
+@keyframes youPulse { 0% { box-shadow: 0 0 0 0 rgba(99,102,241,.6) } 100% { box-shadow: 0 0 0 16px rgba(99,102,241,0) } }
