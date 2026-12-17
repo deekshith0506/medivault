@@ -2,7 +2,7 @@
 
 A cloud-based web app for pharmacies: live stock, FEFO dispatch, prescription/barcode scanning, role-based access, automated alerts, reports and backups.
 
-**Stack:** React 18 + Vite · Tailwind CSS · Recharts · Leaflet (OpenStreetMap) · Tesseract.js (OCR) · html5-qrcode · jsPDF · **Supabase** (PostgreSQL, Auth, Realtime, Storage, Edge Functions, pg_cron)
+**Stack:** React 18 + Vite · Tailwind CSS · **Three.js (React Three Fiber)** · **Framer Motion** · Recharts · Leaflet (OpenStreetMap) · Tesseract.js (OCR) · html5-qrcode · jsPDF · **Supabase** (PostgreSQL, Auth, Realtime, Storage, Edge Functions, pg_cron)
 
 ## Run it
 
@@ -12,6 +12,14 @@ npm run dev        # http://localhost:5173
 ```
 
 With no `.env` it runs in **Demo mode**: data is kept in the browser and a simulator pushes live stock changes from 9 nearby pharmacies every few seconds. Open two tabs to see one tab's dispatch show up in the other straight away (BroadcastChannel).
+
+## UI & motion
+- **3D hero (Three.js):** glossy capsules and tablets float on the login screen and the patient portal header. They follow the mouse and grow when hovered. The scene loads lazily in its own file and switches off automatically when WebGL is missing or the OS has *reduce motion* enabled.
+- **Page transitions:** each page fades and slides in with a slight blur, and a gradient progress bar sweeps across the top on every navigation.
+- **Shared-layout animations:** the sidebar highlight, tabs, role picker and command-palette selection slide between items.
+- **Micro-interactions:** KPI cards tilt in 3D with a moving glare, numbers count up, modals and toasts spring in and out (toasts show a countdown bar), and progress bars fill on load.
+- **Theme switch:** a circular reveal spreads from the toggle button (View Transitions API), with a plain switch on browsers without it.
+- **Sign in / sign out:** the screen blurs away before the next one fades in.
 
 ## Features → where to find them
 

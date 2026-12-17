@@ -5,6 +5,7 @@ import { useStore, placeOrder, cancelOrder, med } from '../lib/store.js'
 import { stockMap, inr, ago, fmtDate } from '../lib/analytics.js'
 import { Card, CardHeader, Badge, Tabs, useToast, Empty, cx } from '../components/ui.jsx'
 import { RxView } from './Doctor.jsx'
+import Scene3D from '../components/Scene3D.jsx'
 
 const hav = (a, b) => { const r = (x) => (x * Math.PI) / 180; const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)) }
 const RX_LABEL = { OTC: ['No prescription', 'emerald'], H: ['Prescription required', 'amber'], H1: ['Prescription required', 'amber'], X: ['In-store only', 'rose'] }
@@ -67,6 +68,7 @@ export default function Patient() {
       {/* hero */}
       <div className="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-indigo-800 p-6 text-white sm:p-8">
         <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
+        <Scene3D className="pointer-events-none absolute inset-y-0 right-0 hidden w-1/2 opacity-80 md:block" count={7} xRange={[-2.8, 2.8]} yRange={[0.7, 2.3]} seed={11} fog="#312e81" />
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-xl">
             <div className="text-sm text-white/70">Hi {me.name.split(' ')[0]} 👋</div>

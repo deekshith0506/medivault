@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { MotionConfig, motion } from 'framer-motion'
 import { useStore } from './lib/store.js'
 import { can } from './lib/rbac.js'
 import { ToastProvider } from './components/ui.jsx'
@@ -29,11 +30,13 @@ export default function App() {
   const theme = useStore((s) => s.theme)
   useEffect(() => { document.documentElement.classList.toggle('dark', theme === 'dark') }, [theme])
   return (
+    <MotionConfig reducedMotion="user">
     <ToastProvider>
       <HashRouter>
         {!user ? (
-          <Login />
+          <motion.div key="login" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.45 }}><Login /></motion.div>
         ) : (
+          <motion.div key="app" initial={{ opacity: 0, scale: 0.985 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
           <Routes>
             <Route element={<Layout />}>
               <Route index element={can(user, 'dashboard.view') ? <Dashboard /> : <Navigate to={homeFor(user)} replace />} />
@@ -50,8 +53,10 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
+          </motion.div>
         )}
       </HashRouter>
     </ToastProvider>
+    </MotionConfig>
   )
 }

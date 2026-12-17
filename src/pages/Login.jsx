@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { Pill, ShieldCheck, Zap, MapPin, ScanLine, Cloud, ArrowRight, Lock } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Pill, ShieldCheck, Zap, ScanLine, Cloud, ArrowRight, Lock, Loader2, MousePointer2 } from 'lucide-react'
 import { useStore, login } from '../lib/store.js'
 import { ROLES } from '../lib/seed.js'
 import { cx } from '../components/ui.jsx'
 import { CLOUD } from '../lib/cloud.js'
+import Scene3D from '../components/Scene3D.jsx'
+import { EASE, SPRING, stagger, rise } from '../components/motion.jsx'
 
 const ROLE_INFO = {
   admin: 'Full control · users, backups, audit',
@@ -12,6 +15,19 @@ const ROLE_INFO = {
   doctor: 'Write / upload prescriptions to a patient ID',
   patient: 'Order medicines · upload Rx · track pickup',
 }
+const FEATURES = [[Zap, 'Live stock sync', 'Realtime across pharmacies'], [ScanLine, 'Rx & barcode scan', 'AI reads handwriting'], [ShieldCheck, 'Role-based access', 'Unauthorised issues blocked'], [Cloud, 'Cloud backups', 'Daily, automatic, restorable']]
+
+function Words({ text, className, delay = 0 }) {
+  return (
+    <span className={className}>
+      {text.split(' ').map((w, i) => (
+        <span key={i} className="inline-block overflow-hidden pb-1 align-bottom">
+          <motion.span className="inline-block" initial={{ y: '110%' }} animate={{ y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: delay + i * 0.07 }}>{w}&nbsp;</motion.span>
+        </span>
+      ))}
+    </span>
+  )
+}
 
 export default function Login() {
   const users = useStore((s) => s.users)
@@ -19,53 +35,79 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const [pw, setPw] = useState(CLOUD ? '' : 'demo-password')
   const [err, setErr] = useState('')
+  const [leaving, setLeaving] = useState(false)
   const u = users.find((x) => x.id === sel)
-  const submit = async (e) => { e.preventDefault(); setLoading(true); setErr(''); window.location.hash = '#/'; await new Promise((r) => setTimeout(r, 400)); const r = await login(sel, pw); if (!r.ok) { setErr(r.reason); setLoading(false) } }
+  const roles = users.filter((x, i, a) => ROLES[x.role] && a.findIndex((y) => y.role === x.role) === i)
+  const submit = async (e) => { e.preventDefault(); setLoading(true); setErr(''); window.location.hash = '#/'; await new Promise((r) => setTimeout(r, 450)); setLeaving(true); await new Promise((r) => setTimeout(r, 300)); const r = await login(sel, pw); if (!r.ok) { setErr(r.reason); setLoading(false); setLeaving(false) } }
+
   return (
-    <div className="mesh grid min-h-screen bg-slate-50 lg:grid-cols-[1.1fr_1fr] dark:bg-[#070b14]">
-      <div className="relative hidden overflow-hidden p-12 lg:flex lg:flex-col">
-        <div className="absolute inset-0 bg-gradient-to-br from-brand-700 via-brand-900 to-slate-950" />
-        <div className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-brand-400/30 blur-3xl" />
-        <div className="absolute -bottom-40 left-10 h-96 w-96 rounded-full bg-indigo-500/30 blur-3xl" />
-        <div className="absolute inset-0 opacity-[.07]" style={{ backgroundImage: 'linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)', backgroundSize: '40px 40px' }} />
-        <div className="relative flex items-center gap-3 text-white">
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-white/15 backdrop-blur"><Pill /></div>
-          <span className="font-display text-2xl font-extrabold">MediVault</span>
-        </div>
-        <div className="relative mt-auto max-w-xl text-white">
-          <h1 className="font-display text-5xl font-extrabold leading-[1.05] tracking-tight">Every tablet tracked.<br /><span className="bg-gradient-to-r from-brand-200 to-cyan-200 bg-clip-text text-transparent">Zero expiry waste.</span></h1>
-          <p className="mt-5 text-lg text-white/70">Cloud-native medicine management with live network stock, FEFO dispatch, scanning and automated compliance.</p>
-          <div className="mt-10 grid grid-cols-2 gap-3">
-            {[[Zap, 'Live stock sync', 'Realtime across pharmacies'], [ScanLine, 'Rx & barcode scan', 'OCR-powered dispatch'], [ShieldCheck, 'Role-based access', 'Unauthorised issues blocked'], [Cloud, 'Cloud backups', 'Daily, automatic, restorable']].map(([I, t, s]) => (
-              <div key={t} className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur"><I size={18} className="text-brand-300" /><div className="mt-2 font-semibold">{t}</div><div className="text-sm text-white/60">{s}</div></div>
-            ))}
+    <motion.div className="mesh grid min-h-screen bg-slate-50 lg:grid-cols-[1.15fr_1fr] dark:bg-[#070b14]" animate={leaving ? { opacity: 0, scale: 1.02, filter: 'blur(8px)' } : { opacity: 1, scale: 1, filter: 'blur(0px)' }} transition={{ duration: 0.3 }}>
+      {/* ---------- 3D brand panel ---------- */}
+      <div className="relative hidden overflow-hidden lg:block">
+        <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_20%_10%,#047860_0%,#064e41_35%,#022c25_70%,#020617_100%)]" />
+        <div className="absolute inset-0 opacity-[.06]" style={{ backgroundImage: 'linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)', backgroundSize: '44px 44px', maskImage: 'radial-gradient(ellipse at center, black 30%, transparent 75%)' }} />
+        <Scene3D className="absolute inset-0" count={13} xRange={[-1.2, 3]} yRange={[1.15, 3.1]} />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#020617] via-[#020617]/40 to-transparent" />
+
+        <div className="pointer-events-none relative flex h-full flex-col p-12">
+          <motion.div className="flex items-center gap-3 text-white" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE }}>
+            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur"><Pill /></div>
+            <span className="font-display text-2xl font-extrabold tracking-tight">MediVault</span>
+          </motion.div>
+
+          <div className="mt-auto max-w-xl text-white">
+            <h1 className="font-display text-5xl font-extrabold leading-[1.05] tracking-tight xl:text-6xl">
+              <Words text="Every tablet tracked." delay={0.2} /><br />
+              <Words text="Zero expiry waste." delay={0.5} className="bg-gradient-to-r from-brand-200 via-cyan-200 to-indigo-200 bg-clip-text text-transparent" />
+            </h1>
+            <motion.p className="mt-5 text-lg text-white/70" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9, duration: 0.6, ease: EASE }}>Cloud-native medicine management with live network stock, FEFO dispatch, AI prescription reading and automated compliance.</motion.p>
+            <motion.div className="mt-10 grid grid-cols-2 gap-3" variants={stagger(0.08)} initial="hidden" animate="show" transition={{ delayChildren: 1.1 }}>
+              {FEATURES.map(([I, t, s]) => (
+                <motion.div key={t} variants={rise} className="rounded-2xl border border-white/10 bg-white/[.06] p-4 backdrop-blur-md">
+                  <I size={18} className="text-brand-300" /><div className="mt-2 font-semibold">{t}</div><div className="text-sm text-white/60">{s}</div>
+                </motion.div>
+              ))}
+            </motion.div>
+            <motion.div className="mt-5 inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs text-white/60 ring-1 ring-white/15 backdrop-blur" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.6 }}>
+              <MousePointer2 size={12} /> Move your mouse · hover a capsule
+            </motion.div>
           </div>
         </div>
       </div>
 
+      {/* ---------- sign-in ---------- */}
       <div className="flex items-center justify-center p-6">
-        <form onSubmit={submit} className="w-full max-w-md animate-fade-up">
-          <div className="mb-8 lg:hidden"><span className="font-display text-2xl font-extrabold text-brand-600">MediVault</span></div>
-          <h2 className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Welcome back</h2>
-          <p className="mt-1 muted">Choose a role to explore the demo — each sees a different workspace.</p>
+        <motion.form onSubmit={submit} className="w-full max-w-md" variants={stagger(0.06)} initial="hidden" animate="show">
+          <motion.div variants={rise} className="mb-8 flex items-center gap-2 lg:hidden"><div className="grid h-9 w-9 place-items-center rounded-xl bg-brand-600 text-white"><Pill size={18} /></div><span className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">MediVault</span></motion.div>
+          <motion.h2 variants={rise} className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Welcome back</motion.h2>
+          <motion.p variants={rise} className="mt-1 muted">Choose a role to explore the demo — each sees a different workspace.</motion.p>
           <div className="mt-6 space-y-2">
-            {users.filter((x, i, a) => ROLES[x.role] && a.findIndex((y) => y.role === x.role) === i).map((x) => (
-              <button type="button" key={x.id} onClick={() => setSel(x.id)} className={cx('flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition', sel === x.id ? 'border-brand-500 bg-brand-500/5 ring-4 ring-brand-500/10' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-white/10 dark:bg-white/[.03] dark:hover:border-white/20')}>
-                <div className={cx('grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-bold', sel === x.id ? 'bg-brand-500 text-white' : 'bg-slate-100 dark:bg-white/10')}>{x.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}</div>
-                <div className="min-w-0 flex-1"><div className="flex items-center gap-2 font-semibold">{ROLES[x.role].label}<span className="text-xs font-normal muted">· {x.name}</span></div><div className="truncate text-xs muted">{ROLE_INFO[x.role]}</div></div>
-                <div className={cx('h-4 w-4 rounded-full border-2', sel === x.id ? 'border-brand-500 bg-brand-500 shadow-[inset_0_0_0_3px_white] dark:shadow-[inset_0_0_0_3px_#070b14]' : 'border-slate-300 dark:border-white/20')} />
-              </button>
-            ))}
+            {roles.map((x) => { const on = sel === x.id; return (
+              <motion.button variants={rise} whileHover={{ x: 3 }} whileTap={{ scale: 0.99 }} type="button" key={x.id} onClick={() => setSel(x.id)} className={cx('relative flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors', on ? 'border-transparent' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-white/10 dark:bg-white/[.03] dark:hover:border-white/20')}>
+                {on && <motion.span layoutId="role-sel" className="absolute inset-0 rounded-2xl border border-brand-500 bg-brand-500/[.06] ring-4 ring-brand-500/10" transition={SPRING} />}
+                <div className={cx('relative grid h-10 w-10 shrink-0 place-items-center rounded-xl text-sm font-bold transition-colors', on ? 'bg-brand-500 text-white shadow-glow' : 'bg-slate-100 dark:bg-white/10')}>{x.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}</div>
+                <div className="relative min-w-0 flex-1"><div className="flex items-center gap-2 font-semibold">{ROLES[x.role].label}<span className="text-xs font-normal muted">· {x.name}</span></div><div className="truncate text-xs muted">{ROLE_INFO[x.role]}</div></div>
+                <div className={cx('relative grid h-5 w-5 place-items-center rounded-full border-2 transition-colors', on ? 'border-brand-500' : 'border-slate-300 dark:border-white/20')}>
+                  <AnimatePresence>{on && <motion.span className="h-2.5 w-2.5 rounded-full bg-brand-500" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={SPRING} />}</AnimatePresence>
+                </div>
+              </motion.button>) })}
           </div>
-          <div className="mt-5 grid gap-3">
+          <motion.div variants={rise} className="mt-5 grid gap-3">
             <div><label className="label">Email</label><input className="input" value={u?.email || ''} readOnly /></div>
             <div><label className="label">Password</label><div className="relative"><input className="input pr-9" type="password" value={pw} readOnly={!CLOUD} onChange={(e) => setPw(e.target.value)} /><Lock size={15} className="absolute right-3 top-2.5 text-slate-400" /></div></div>
-          </div>
-          {err && <div className="mt-3 rounded-xl bg-rose-500/10 p-3 text-sm text-rose-600">{err}</div>}
-          <button className="btn-primary mt-6 w-full !py-3">{loading ? 'Signing in…' : <>Sign in as {ROLES[u?.role]?.label || ''} <ArrowRight size={16} /></>}</button>
-          <p className="mt-4 flex items-center justify-center gap-1.5 text-xs muted"><ShieldCheck size={13} /> JWT session · Row-Level Security enforced in the cloud DB</p>
-        </form>
+          </motion.div>
+          <AnimatePresence>{err && <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="mt-3 overflow-hidden rounded-xl bg-rose-500/10 p-3 text-sm text-rose-600">{err}</motion.div>}</AnimatePresence>
+          <motion.button variants={rise} whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }} className="btn-primary group relative mt-6 w-full overflow-hidden !py-3">
+            <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+            <AnimatePresence mode="wait" initial={false}>
+              {loading
+                ? <motion.span key="l" className="flex items-center gap-2" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}><Loader2 size={16} className="animate-spin" /> Signing in…</motion.span>
+                : <motion.span key={sel} className="flex items-center gap-2" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>Sign in as {ROLES[u?.role]?.label || ''} <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" /></motion.span>}
+            </AnimatePresence>
+          </motion.button>
+          <motion.p variants={rise} className="mt-4 flex items-center justify-center gap-1.5 text-xs muted"><ShieldCheck size={13} /> JWT session · Row-Level Security enforced in the cloud DB</motion.p>
+        </motion.form>
       </div>
-    </div>
+    </motion.div>
   )
 }
