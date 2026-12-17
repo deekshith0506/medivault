@@ -2,7 +2,7 @@
 
 A cloud-based web app for pharmacies: live stock, FEFO dispatch, prescription/barcode scanning, role-based access, automated alerts, reports and backups.
 
-**Stack:** React 18 + Vite · Tailwind CSS · **Three.js (React Three Fiber)** · **Framer Motion** · Recharts · Leaflet (OpenStreetMap) · Tesseract.js (OCR) · html5-qrcode · jsPDF · **Supabase** (PostgreSQL, Auth, Realtime, Storage, Edge Functions, pg_cron)
+**Stack:** React 18 + Vite · Tailwind CSS · **Three.js (React Three Fiber)** · **Framer Motion** · **Transformers.js + Florence-2 (on-device AI)** · Recharts · Leaflet (OpenStreetMap) · Tesseract.js (OCR) · html5-qrcode · jsPDF · **Supabase** (PostgreSQL, Auth, Realtime, Storage, Edge Functions, pg_cron)
 
 ## Run it
 
@@ -31,7 +31,7 @@ With no `.env` it runs in **Demo mode**: data is kept in the browser and a simul
 | # | Requirement | Implementation |
 |---|---|---|
 | 1 | Live stock + nearest pharmacies with stock | `Nearby Pharmacies` page: map, Haversine distance sort, live feed. `lib/store.js startLive()` / Supabase Realtime |
-| 2 | Medicine / prescription scanning for stock & dispatch | `Scan & Dispatch`: webcam EAN-13 scanner, USB-scanner input. **Handwritten prescriptions are read by Claude vision (AI)**; printed ones by offline OCR. Indian brand names (Dolo, Pan-D, Montek LC…) map to catalog items, dose patterns become quantities (`1-0-1 × 3d` → 6), low-confidence lines are flagged, unknown medicines are listed, and quick-add covers anything missed |
+| 2 | Medicine / prescription scanning for stock & dispatch | `Scan & Dispatch`: webcam EAN-13 scanner, USB-scanner input. **Handwritten prescriptions are read by a free on-device AI (Florence-2)**, optionally Claude; printed ones by offline OCR. Patients can upload a prescription photo to fill their cart. Indian brand names (Dolo, Pan-D, Montek LC…) map to catalog items, dose patterns become quantities (`1-0-1 × 3d` → 6), low-confidence lines are flagged, unknown medicines are listed, and quick-add covers anything missed |
 | + | **Doctor's Desk** | Doctor finds a patient by **Patient ID** (PAT-1001), phone or name, then writes an e-prescription (dose 1-0-1, days, timing; quantity auto-calculated, allergy alerts, stock shown) or uploads a photo of a handwritten one. It goes to the patient's app (with SMS) and the pharmacist queue; photo prescriptions open in Scan & Dispatch for AI reading. Doctors can register walk-in patients |
 | 3 | Separate pharmacist dashboard | `Pharmacist Console`: Rx queue, FEFO preview, "dispense these first", alerts |
 | 4 | Role-based access control | `lib/rbac.js` matrix (5 roles: Admin, Pharmacist, Store Manager, Doctor, Patient) → menus, route guards, actions, **and** PostgreSQL RLS |
@@ -52,11 +52,17 @@ With no `.env` it runs in **Demo mode**: data is kept in the browser and a simul
 6. Sign in as **Patient**: add Paracetamol + Amoxicillin, upload any photo as the prescription, then place the order. Switch to **Pharmacist**, go to Online orders → Accept & pack. Switch back to **Patient**: the order shows *Ready for pickup* with a pickup code.
 7. **Reports → Export PDF**, then **Alerts → ▶ Run now** to see the message preview.
 
-## AI prescription reader (handwriting)
-Ordinary OCR cannot read doctors' handwriting, so MediVault sends the photo to Claude (`claude-opus-5-5`) with the pharmacy catalog and gets back structured JSON (medicine, dose, days, quantity, confidence).
-- **Demo mode:** Scan & Dispatch → Prescription → **AI reader: off — set up**, then paste an Anthropic API key from console.anthropic.com. The key is kept only in that browser. Each read costs a few rupees.
-- **Cloud mode:** the key stays on the server: `supabase secrets set ANTHROPIC_API_KEY=...` then `supabase functions deploy read-prescription`.
-- Without a key, the offline OCR handles printed prescriptions, and the quick-add search handles the rest.
+## AI prescription reader (handwriting) — free, no API key
+Doctors' handwriting can't be read by ordinary OCR, so MediVault runs **Microsoft Florence-2**, an open-source vision model, **inside the browser** with Transformers.js in a Web Worker. No server, no API key, no cost.
+
+1. Upload or photograph a prescription (**Scan & Dispatch → Prescription**, or a patient's **Upload prescription**).
+2. The model returns each line of text with its position. MediVault groups them into prescription lines, fixes common handwriting misreads in doses (`O→0`, `l→1`, `0-01→0-0-1`), matches Indian brand names (Dolo, Pan-D, Montek LC…) to the catalog, and calculates quantities (`1-0-1 × 5 days → 10`).
+3. Medicines go straight into the cart. The pharmacist sees each handwritten line cropped next to what was read, so they can confirm or fix it before dispatching.
+
+- **First use** downloads the model once (about 210 MB) from Hugging Face and caches it in the browser; after that it works offline.
+- **Speed:** a few seconds with a GPU (WebGPU in Chrome/Edge), around 20–30 s on CPU only. The site sends cross-origin-isolation headers (see `vite.config.js`) so the model can use every CPU core.
+- **Optional upgrade:** the **Claude AI** button uses Anthropic's Claude vision model for very hard handwriting (needs an API key; in cloud mode the key stays on the server in `supabase/functions/read-prescription`).
+- **Printed OCR** (Tesseract) is still there for typed prescriptions.
 
 ## Connect the cloud database (Supabase, free tier)
 1. Create a project at supabase.com. In the SQL editor run `supabase/schema.sql`, then `supabase/seed.sql`.

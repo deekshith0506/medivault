@@ -6,7 +6,7 @@ import { can } from '../lib/rbac.js'
 import { allocateFEFO, expiryStatus } from '../lib/fefo.js'
 import { inr } from '../lib/analytics.js'
 import { CLOUD } from '../lib/cloud.js'
-import { parsePrescription, readWithAI, aiAvailable, getApiKey, setApiKey, enhanceForOCR, matchMedicine } from '../lib/rxreader.js'
+import { parsePrescription, readWithAI, aiAvailable, getApiKey, setApiKey, enhanceForOCR, matchMedicine, readHandwritingFree, isFreeModelCached, preloadFreeModel, FREE_MODEL_MB } from '../lib/rxreader.js'
 import { Card, CardHeader, Badge, PageHeader, Tabs, useToast, SCHEDULE_TONE, Modal, Empty, cx } from '../components/ui.jsx'
 import Barcode from '../components/Barcode.jsx'
 import { IssueResult } from './Pharmacist.jsx'
@@ -68,9 +68,9 @@ export function QuickAdd({ medicines, onPick, placeholder = 'Add a medicine by n
 function KeyModal({ open, onClose, onSaved }) {
   const [k, setK] = useState(getApiKey())
   return (
-    <Modal open={open} onClose={onClose} title="Connect the AI prescription reader">
+    <Modal open={open} onClose={onClose} title="Optional: Claude AI for higher accuracy">
       <div className="space-y-3 text-sm">
-        <p className="muted">Handwritten prescriptions are read by Claude's vision model. Paste an Anthropic API key from <b>console.anthropic.com</b> → API Keys.</p>
+        <p className="muted">MediVault already reads handwriting for free with an on-device AI model. For the hardest handwriting you can also use Claude's vision model: paste an Anthropic API key from <b>console.anthropic.com</b> → API Keys.</p>
         <input className="input font-mono" type="password" placeholder="sk-ant-…" value={k} onChange={(e) => setK(e.target.value)} />
         <div className="rounded-xl bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">The key is saved only in this browser and sent only to Anthropic. Fine for a local demo; in a real deployment the key lives on the server (<code>supabase/functions/read-prescription</code>). Each prescription read costs a few rupees of API usage.</div>
         <div className="flex justify-end gap-2">
@@ -97,11 +97,16 @@ export default function Scan() {
   const [result, setResult] = useState(null)
   const [labels, setLabels] = useState(false)
   const [recv, setRecv] = useState(null)
-  const [rx, setRx] = useState({ img: null, busy: false, stage: '', progress: 0, text: '', source: null, unmatched: [], error: '', notRx: false })
+  const [rx, setRx] = useState({ img: null, busy: false, stage: '', progress: 0, text: '', source: null, unmatched: [], rows: [], error: '', notRx: false })
   const [keyOpen, setKeyOpen] = useState(false)
   const [zoom, setZoom] = useState(false)
   const [showRaw, setShowRaw] = useState(false)
   const [, force] = useState(0)
+  const [freeCached, setFreeCached] = useState(null)
+  useEffect(() => { isFreeModelCached().then(setFreeCached) }, [])
+  useEffect(() => { if (tab === 'rx' && freeCached && !aiAvailable()) preloadFreeModel().catch(() => {}) }, [tab, freeCached])
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => { if (!rx.busy) { setElapsed(0); return } const t0 = Date.now(), i = setInterval(() => setElapsed(Math.round((Date.now() - t0) / 1000)), 1000); return () => clearInterval(i) }, [rx.busy])
   const scanner = useRef(null)
   const loc = useLocation()
 
@@ -154,6 +159,25 @@ export default function Scan() {
     }
   }
 
+  // free, keyless, on-device handwriting reader (Florence-2 in a Web Worker)
+  const runFree = async (img = rx.img) => {
+    if (!img) return
+    setRx((r) => ({ ...r, img, busy: true, stage: 'free', progress: 0, dl: null, error: '', notRx: false, unmatched: [], rows: [] }))
+    try {
+      const out = await readHandwritingFree(img, s.medicines, (ev) => {
+        if (ev.type === 'progress') setRx((r) => ({ ...r, dl: { loaded: ev.loaded, total: ev.total } }))
+        if (ev.type === 'ready' || ev.type === 'status') setRx((r) => ({ ...r, dl: null, stage: 'free-read' }))
+      })
+      setFreeCached(true)
+      fillCart(out.items)
+      if (out.patient) setPatient(out.patient)
+      setRx((r) => ({ ...r, busy: false, source: 'free', unmatched: out.unmatched, rows: out.rows, text: out.text }))
+      if (out.items.length) toast({ title: `Read ${out.items.length} medicine${out.items.length > 1 ? 's' : ''} from the handwriting`, desc: 'Added to the cart — check each line before dispatch.' })
+    } catch (e) {
+      setRx((r) => ({ ...r, busy: false, dl: null, error: 'The free AI reader could not run: ' + e.message + '. Check your internet connection for the first download.' }))
+    }
+  }
+
   const runOCR = async (img = rx.img, fallbackText) => {
     setRx((r) => ({ ...r, img, busy: true, stage: 'ocr', progress: 0, error: '', notRx: false, unmatched: [] }))
     let text = ''
@@ -180,11 +204,11 @@ export default function Scan() {
     if (!r) return
     setTab('rx'); setRxRef(r.id); setPatient(r.patient)
     if (r.items.length) setCart(r.items.map((i) => ({ medicineId: i.medicineId, qty: i.qty, confidence: 100, writtenAs: 'e-prescription', dosage: i.dose, days: i.days })))
-    if (r.image) { setRx((x) => ({ ...x, img: r.image })); aiAvailable() ? runAI(r.image) : runOCR(r.image) }
+    if (r.image) { setRx((x) => ({ ...x, img: r.image })); aiAvailable() ? runAI(r.image) : runFree(r.image) }
     window.history.replaceState({}, '')
   }, [])
 
-  const onFile = (dataUrl) => { setCart([]); setRx({ img: dataUrl, busy: false, stage: '', progress: 0, text: '', source: null, unmatched: [], error: '', notRx: false }); aiAvailable() ? runAI(dataUrl) : runOCR(dataUrl) }
+  const onFile = (dataUrl) => { setCart([]); setRx({ img: dataUrl, busy: false, stage: '', progress: 0, text: '', source: null, unmatched: [], rows: [], error: '', notRx: false }); aiAvailable() ? runAI(dataUrl) : runFree(dataUrl) }
 
   const plan = useMemo(() => cart.map((c) => ({ ...c, m: med(c.medicineId), a: allocateFEFO(s.batches, c.medicineId, c.qty) })), [cart, s.batches])
   const total = plan.reduce((a, p) => a + p.qty * p.m.price, 0)
@@ -194,7 +218,7 @@ export default function Scan() {
   const dispatch = async () => {
     const r = await issueMedicine({ items: cart.map(({ medicineId, qty }) => ({ medicineId, qty })), rxRef: rxRef.trim() || null, patient })
     setResult(r)
-    if (r.ok) { setCart([]); setRxRef(''); setPatient(''); setRx({ img: null, busy: false, stage: '', progress: 0, text: '', source: null, unmatched: [], error: '', notRx: false }) }
+    if (r.ok) { setCart([]); setRxRef(''); setPatient(''); setRx({ img: null, busy: false, stage: '', progress: 0, text: '', source: null, unmatched: [], rows: [], error: '', notRx: false }) }
   }
 
   const fileInput = (cls) => <input type="file" accept="image/*" capture="environment" className={cls} onChange={(e) => { const f = e.target.files?.[0]; if (f) { const r = new FileReader(); r.onload = () => onFile(r.result); r.readAsDataURL(f) } e.target.value = '' }} />
@@ -210,7 +234,7 @@ export default function Scan() {
         <Card className="p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Tabs value={tab} onChange={setTab} tabs={[{ value: 'barcode', label: 'Barcode', icon: ScanLine }, { value: 'rx', label: 'Prescription', icon: FileText }]} />
-            {tab === 'rx' && <button onClick={() => setKeyOpen(true)} className={cx('flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold', aiAvailable() ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400')}><Wand2 size={13} />{aiAvailable() ? (CLOUD ? 'AI reader: cloud' : 'AI reader: on') : 'AI reader: off — set up'}</button>}
+            {tab === 'rx' && <button onClick={() => setKeyOpen(true)} title="AI reader settings" className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400"><Wand2 size={13} />{aiAvailable() ? (CLOUD ? 'AI reader: Claude (cloud)' : 'AI reader: Claude') : 'AI reader: free · on-device'}</button>}
           </div>
 
           {tab === 'barcode' ? (
@@ -236,7 +260,8 @@ export default function Scan() {
                   <label className="grid cursor-pointer place-items-center rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center transition hover:border-brand-500 hover:bg-brand-500/5 dark:border-white/15">
                     {fileInput('hidden')}
                     <Upload className="text-brand-500" /><div className="mt-2 font-semibold">Upload or photograph a prescription</div>
-                    <div className="text-xs muted">Handwritten → AI reader · Printed → offline OCR · PNG / JPG</div>
+                    <div className="text-xs muted">Handwriting is read by a free on-device AI — no API key needed · PNG / JPG</div>
+                    {freeCached === false && !aiAvailable() && <div className="mt-2 rounded-lg bg-sky-500/10 px-2.5 py-1 text-[11px] text-sky-700 dark:text-sky-300">First read downloads the AI model once (~{FREE_MODEL_MB} MB), then it works offline</div>}
                   </label>
                   <button className="btn-outline w-full" onClick={() => { setCart([]); const img = renderSample(); setRx((r) => ({ ...r, img })); runOCR(img, SAMPLE_RX) }}><Sparkles size={16} /> Try with a sample prescription</button>
                 </>
@@ -246,29 +271,47 @@ export default function Scan() {
                     <button onClick={() => setZoom(true)} className="group relative overflow-hidden rounded-xl border border-slate-200 bg-black/5 dark:border-white/10">
                       <img src={rx.img} className="max-h-72 w-full object-contain" />
                       <span className="absolute right-2 top-2 rounded-lg bg-black/60 p-1.5 text-white opacity-0 transition group-hover:opacity-100"><ZoomIn size={14} /></span>
-                      {rx.busy && <div className="absolute inset-0 grid place-items-center bg-white/75 dark:bg-black/65"><div className="w-3/4 text-center"><Loader2 className="mx-auto animate-spin text-brand-500" /><div className="mt-2 text-xs font-semibold">{rx.stage === 'ai' ? 'AI is reading the handwriting…' : `Reading text… ${Math.round(rx.progress * 100)}%`}</div>{rx.stage === 'ocr' && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10"><div className="h-full bg-brand-500 transition-all" style={{ width: rx.progress * 100 + '%' }} /></div>}</div></div>}
+                      {rx.busy && <div className="absolute inset-0 grid place-items-center bg-white/75 dark:bg-black/65"><div className="w-3/4 text-center"><Loader2 className="mx-auto animate-spin text-brand-500" /><div className="mt-2 text-xs font-semibold">{rx.dl ? (rx.dl.total > 5e6 ? `Downloading AI model (one-time) · ${Math.round(rx.dl.loaded / 1e6)} / ${Math.round(rx.dl.total / 1e6)} MB` : 'Downloading AI model (one-time)…') : rx.stage === 'ai' ? 'Claude is reading the handwriting…' : rx.stage === 'free' ? 'Starting the on-device AI…' : rx.stage === 'free-read' ? `AI is reading the handwriting… ${elapsed}s` : `Reading text… ${Math.round(rx.progress * 100)}%`}</div>{(rx.stage === 'ocr' || rx.dl) && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10"><div className="h-full bg-brand-500 transition-all" style={{ width: (rx.dl ? (rx.dl.loaded / rx.dl.total) * 100 : rx.progress * 100) + '%' }} /></div>}{rx.stage === 'free-read' && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10"><div className="h-full w-1/3 animate-[shimmer_1.2s_infinite] rounded-full bg-brand-500" style={{ transform: 'translateX(-100%)' }} /></div>}</div></div>}
                     </button>
                     <div className="space-y-3">
-                      {rx.source && !rx.busy && cart.length > 0 && <div className="flex items-start gap-2 rounded-xl bg-emerald-500/10 p-3 text-sm"><CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-500" /><div><b>{cart.length} medicine{cart.length > 1 ? 's' : ''} added to the cart</b> by {rx.source === 'ai' ? 'the AI reader' : 'OCR'}. Check each line on the right — low-confidence lines are marked in red.</div></div>}
+                      {rx.source && !rx.busy && cart.length > 0 && <div className="flex items-start gap-2 rounded-xl bg-emerald-500/10 p-3 text-sm"><CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-500" /><div><b>{cart.length} medicine{cart.length > 1 ? 's' : ''} added to the cart</b> by {rx.source === 'ai' ? 'Claude AI' : rx.source === 'free' ? 'the on-device AI' : 'OCR'}. Check each line on the right — low-confidence lines are marked in red.</div></div>}
                       {nothingFound && <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm"><div className="flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-400"><AlertTriangle size={16} />No medicines found{rx.source === 'ocr' ? ' — this looks handwritten' : ''}</div><div className="mt-1 text-xs muted">{rx.source === 'ocr' ? 'Offline OCR only reads printed text. Use the AI reader for doctor\'s handwriting, or add the medicines below.' : 'Try a clearer, closer photo, or add the medicines below.'}</div></div>}
                       {rx.notRx && <div className="rounded-xl bg-rose-500/10 p-3 text-sm text-rose-600 dark:text-rose-400">This image doesn't look like a prescription.</div>}
                       {rx.error && <div className="flex items-start gap-2 rounded-xl bg-rose-500/10 p-3 text-sm text-rose-600 dark:text-rose-400"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{rx.error}</div>}
                       {rx.unmatched.length > 0 && (
                         <div className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
                           <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider muted"><HelpCircle size={13} />Read but not in our catalog</div>
-                          <div className="mt-2 flex flex-wrap gap-2">{rx.unmatched.map((u, i) => <span key={i} className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs dark:bg-white/5">“{u.writtenAs}” → {u.name}</span>)}</div>
+                          <div className="mt-2 space-y-2">{rx.unmatched.map((u, i) => (
+                            <div key={i} className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-100 p-2 text-xs dark:bg-white/5">
+                              {u.crop && <img src={u.crop} alt="handwritten line" className="h-8 max-w-[180px] rounded bg-white object-contain" />}
+                              <span>“{u.writtenAs}”{u.name ? ` → ${u.name}` : ''}</span>
+                            </div>))}</div>
                           <div className="mt-1 text-[11px] muted">Pick a substitute with the search below, or refer the patient to a nearby pharmacy.</div>
                         </div>
                       )}
                       <div className="flex flex-wrap gap-2">
-                        <button disabled={rx.busy} className="btn-primary" onClick={() => runAI()}><Wand2 size={15} />{rx.source === 'ai' ? 'Read again with AI' : 'Read handwriting with AI'}</button>
-                        <button disabled={rx.busy} className="btn-outline" onClick={() => runOCR()}><ScanText size={15} />Offline OCR</button>
+                        <button disabled={rx.busy} className="btn-primary" onClick={() => runFree()}><Wand2 size={15} />{rx.source === 'free' ? 'Read again (free AI)' : 'Read with free AI'}</button>
+                        <button disabled={rx.busy} className="btn-outline" onClick={() => runAI()} title="Needs an Anthropic API key"><Sparkles size={15} />Claude AI</button>
+                        <button disabled={rx.busy} className="btn-ghost" onClick={() => runOCR()} title="Best for printed prescriptions"><ScanText size={15} />Printed OCR</button>
                         <label className="btn-ghost cursor-pointer"><Upload size={15} />New photo{fileInput('hidden')}</label>
                       </div>
                     </div>
                   </div>
+                  {rx.source === 'free' && rx.rows.length > 0 && (
+                    <div className="rounded-xl border border-slate-200 dark:border-white/10">
+                      <div className="flex items-center justify-between px-3 pt-3 text-xs font-semibold uppercase tracking-wider muted"><span>What the AI read · line by line</span><span className="normal-case tracking-normal">{rx.rows.filter((r) => r.medicineId).length} matched</span></div>
+                      <div className="max-h-64 space-y-1.5 overflow-auto p-3">
+                        {rx.rows.map((r, i) => (
+                          <div key={i} className={cx('flex items-center gap-3 rounded-lg p-1.5', r.medicineId ? 'bg-emerald-500/5' : '')}>
+                            <img src={r.crop} alt={`line ${i + 1}`} className="h-9 w-40 shrink-0 rounded bg-white object-contain ring-1 ring-slate-200 dark:ring-white/10" />
+                            <div className="min-w-0 flex-1"><div className="truncate font-mono text-xs">{r.text}</div>{r.medicineId && <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">→ {med(r.medicineId).name} {med(r.medicineId).strength}</div>}</div>
+                            {r.medicineId ? <CheckCircle2 size={16} className="shrink-0 text-emerald-500" /> : <span className="shrink-0 text-[10px] muted">not a medicine</span>}
+                          </div>))}
+                      </div>
+                    </div>
+                  )}
                   <div><div className="label">Add or correct medicines</div><QuickAdd medicines={s.medicines} onPick={(m) => { add(m.id, defaultQty(m), { confidence: 100, writtenAs: 'added manually' }); toast({ tone: 'info', title: `${m.name} added` }) }} /></div>
-                  {rx.text && <div><button className="text-xs font-medium text-brand-600 dark:text-brand-400" onClick={() => setShowRaw((v) => !v)}>{showRaw ? 'Hide' : 'Show'} {rx.source === 'ai' ? 'what the AI read' : 'raw OCR text'}</button>{showRaw && <pre className="mt-2 max-h-48 overflow-auto rounded-xl bg-slate-100 p-3 text-xs dark:bg-white/5">{rx.text}</pre>}</div>}
+                  {rx.text && <div><button className="text-xs font-medium text-brand-600 dark:text-brand-400" onClick={() => setShowRaw((v) => !v)}>{showRaw ? 'Hide' : 'Show'} {rx.source === 'ocr' ? 'raw OCR text' : 'full text the AI read'}</button>{showRaw && <pre className="mt-2 max-h-48 overflow-auto rounded-xl bg-slate-100 p-3 text-xs dark:bg-white/5">{rx.text}</pre>}</div>}
                 </>
               )}
             </div>

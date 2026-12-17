@@ -106,7 +106,9 @@ export function quantityFrom(line, form = 'Tablet') {
   const dose = line.match(/(\d(?:\.\d)?|½)\s*[-–]\s*(\d(?:\.\d)?|½)\s*[-–]\s*(\d(?:\.\d)?|½)/)
   const days = line.match(/(?:[x×]\s*|for\s+)(\d+)\s*(?:d\b|days?|day)/i) || line.match(/(\d+)\s*(?:d\b|days?)/i)
   const weeks = line.match(/(?:[x×]\s*|for\s+)(\d+)\s*(?:w|wk|weeks?)/i)
-  const perDay = dose ? dose.slice(1, 4).reduce((a, v) => a + (v === '½' ? 0.5 : +v), 0) : null
+  // a dose read with a digit missing ("0-1" for "0-0-1") still tells us the daily total
+  const dose2 = !dose && line.match(/(?<![\d-])(\d)\s*-\s*(\d)(?![\d-])/)
+  const perDay = dose ? dose.slice(1, 4).reduce((a, v) => a + (v === '½' ? 0.5 : +v), 0) : dose2 ? +dose2[1] + +dose2[2] : null
   const nDays = days ? +days[1] : weeks ? +weeks[1] * 7 : null
   if (!['Tablet', 'Capsule'].includes(form)) return 1
   if (perDay && nDays) return Math.max(1, Math.ceil(perDay * nDays))
@@ -163,4 +165,87 @@ export async function enhanceForOCR(dataUrl) {
   for (let i = 0; i < p.length; i += 4) { const y = Math.min(255, Math.max(0, (p[i] - lo) * k)); p[i] = p[i + 1] = p[i + 2] = y }
   g.putImageData(d, 0, 0)
   return c.toDataURL('image/png')
+}
+
+// ---------------- free on-device handwriting reader (no API key) ----------------
+let worker = null, seq = 0
+const pending = new Map()
+function getWorker() {
+  if (worker) return worker
+  worker = new Worker(new URL('../workers/rxWorker.js', import.meta.url), { type: 'module' })
+  worker.onmessage = (e) => { const p = pending.get(e.data.id); if (!p) return; p.onEvent?.(e.data); if (e.data.type === 'result' || e.data.type === 'ready' && p.kind === 'load') { pending.delete(e.data.id); p.resolve(e.data) } else if (e.data.type === 'error') { pending.delete(e.data.id); p.reject(new Error(e.data.message)) } }
+  worker.onerror = (e) => { pending.forEach((p) => p.reject(new Error(e.message || 'AI worker crashed'))); pending.clear(); worker = null }
+  return worker
+}
+const call = (kind, payload, onEvent) => new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject, onEvent, kind }); getWorker().postMessage({ id, type: kind, ...payload }) })
+
+export const FREE_MODEL_MB = 210
+/** True when the free model is already in the browser cache (no download needed). */
+export async function isFreeModelCached() {
+  try { if (!('caches' in self)) return false; const c = await caches.open('transformers-cache'); return (await c.keys()).some((r) => r.url.includes('vision_encoder_q4')) } catch { return false }
+}
+export const preloadFreeModel = (onEvent) => call('load', {}, onEvent)
+
+const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src })
+async function shrinkTo(dataUrl, max = 1600) {
+  const img = await loadImg(dataUrl), k = Math.min(1, max / Math.max(img.width, img.height))
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k)
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+  return { url: c.toDataURL('image/jpeg', 0.92), canvas: c }
+}
+
+/** Group OCR text boxes into prescription lines (same baseline → same line). */
+export function groupRows(lines) {
+  const sorted = [...lines].sort((a, b) => (a.box[1] + a.box[3]) / 2 - (b.box[1] + b.box[3]) / 2)
+  const rows = []
+  for (const l of sorted) {
+    const h = l.box[3] - l.box[1], cy = (l.box[1] + l.box[3]) / 2
+    const row = rows.find((r) => Math.abs(r.cy - cy) < Math.max(12, Math.min(h, r.h) * 0.6))
+    if (row) { row.parts.push(l); row.box = [Math.min(row.box[0], l.box[0]), Math.min(row.box[1], l.box[1]), Math.max(row.box[2], l.box[2]), Math.max(row.box[3], l.box[3])]; row.cy = (row.box[1] + row.box[3]) / 2; row.h = row.box[3] - row.box[1] }
+    else rows.push({ parts: [l], box: [...l.box], cy, h })
+  }
+  return rows.map((r) => ({ text: r.parts.sort((a, b) => a.box[0] - b.box[0]).map((p) => p.text).join('  '), box: r.box }))
+}
+
+/** Fix typical handwriting OCR slips inside dose patterns: O→0, l/I/|→1, ×→x, stray spaces. */
+export function normalizeDose(t) {
+  return t.replace(/×/g, 'x')
+    .replace(/(?<=[\d\s-])[oO](?=[\s-]|$)|(?<=^|[\s-])[oO](?=[\s]*-)/g, '0')
+    .replace(/(?<=[\d\s-])[lI|](?=[\s-]|$)|(?<=^|[\s-])[lI|](?=[\s]*-)/g, '1')
+    .replace(/(\d)\s*-\s*(\d)\s*-\s*(\d)/g, '$1-$2-$3')
+    .replace(/(\d)\s*-\s*(\d)(\d)(?!\d)/g, '$1-$2-$3')              // "0-01" → "0-0-1"
+    .replace(/x\s*(\d+)\s*d\b/gi, 'x $1 days')
+}
+const MED_HINT = /\b(tab|tabs|cap|caps|syp|syr|syrup|inj|oint|drops?|t\.|c\.)\b|\d\s*-\s*\d/i
+const NOT_MED = /\b(clinic|hospital|date|mr|mrs|ms|age|sex|bp|grbs|rbs|pulse|spo2|temp|weight|timing|reg|dr|mbbs|md|signature|sign|address|mob|phone|road|cross|available)\b/i
+
+/**
+ * Read a prescription photo with the free on-device model, then turn the text
+ * into cart lines. Returns items (matched), unmatched lines and every line with
+ * a cropped image so the pharmacist can verify the handwriting.
+ */
+export async function readHandwritingFree(dataUrl, medicines, onEvent) {
+  const { url, canvas } = await shrinkTo(dataUrl)
+  const out = await call('read', { image: url }, onEvent)
+  const sx = canvas.width / out.width, sy = canvas.height / out.height
+  const crop = (b) => {
+    const pad = 6, x = Math.max(0, b[0] * sx - pad), y = Math.max(0, b[1] * sy - pad), w = Math.min(canvas.width - x, (b[2] - b[0]) * sx + pad * 2), h = Math.min(canvas.height - y, (b[3] - b[1]) * sy + pad * 2)
+    const k = Math.min(1, 56 / h), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k))
+    c.getContext('2d').drawImage(canvas, x, y, w, h, 0, 0, c.width, c.height)
+    return c.toDataURL('image/jpeg', 0.85)
+  }
+  const rows = groupRows(out.lines).map((r) => ({ ...r, text: normalizeDose(r.text), crop: crop(r.box) }))
+  const items = [], unmatched = [], seen = new Set()
+  for (const r of rows) {
+    const best = !NOT_MED.test(r.text) || MED_HINT.test(r.text) ? matchMedicine(r.text, medicines, 0.7) : null
+    if (best && !seen.has(best.m.id)) {
+      seen.add(best.m.id)
+      const dose = r.text.match(/\d-\d-\d/)?.[0], days = +(r.text.match(/(\d+)\s*days?/i)?.[1] || 0)
+      r.medicineId = best.m.id
+      items.push({ medicineId: best.m.id, qty: quantityFrom(r.text, best.m.form), confidence: Math.min(99, Math.round(best.score * 100)), writtenAs: r.text, dosage: dose, days, crop: r.crop })
+    } else if (MED_HINT.test(r.text) && !NOT_MED.test(r.text)) unmatched.push({ writtenAs: r.text, crop: r.crop })
+  }
+  const joined = rows.map((r) => r.text).join('\n')
+  const patient = joined.match(/(?:patient|name|mr\.?|mrs\.?|ms\.?)\s*[:\-.]?\s*([A-Za-z.]+(?: [A-Za-z.]+){0,2})/i)?.[1]?.replace(/\s+(date|age).*$/i, '').trim()
+  return { items, unmatched, rows, patient, text: joined }
 }

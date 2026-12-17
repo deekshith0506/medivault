@@ -13,7 +13,7 @@ const ARCH = [
   { title: 'Users', icon: Users, tone: 'from-accent-500 to-accent-700', items: Object.values(ROLES).map((r) => r.label) },
   { title: 'Web app', icon: MonitorSmartphone, tone: 'from-brand-400 to-brand-600', items: ['React 18 + Vite', 'Tailwind CSS design tokens', 'Three.js 3D · Framer Motion', 'RBAC route guards'] },
   { title: 'Cloud backend', icon: Database, tone: 'from-brand-600 to-brand-800', items: ['Supabase Auth (JWT)', 'PostgreSQL + Row-Level Security', 'Realtime stock channel', 'Edge Functions · pg_cron'] },
-  { title: 'Services', icon: Cloud, tone: 'from-accent-600 to-brand-700', items: ['AI prescription reader', 'Resend e-mail', 'Twilio SMS', 'OpenStreetMap tiles'] },
+  { title: 'Services', icon: Cloud, tone: 'from-accent-600 to-brand-700', items: ['On-device handwriting AI', 'Resend e-mail', 'Twilio SMS', 'OpenStreetMap tiles'] },
 ]
 
 const REQS = [
@@ -39,7 +39,7 @@ const PIPELINE = [
   ['Commit + audit', 'Atomic deduction, log, alerts', CheckCircle2],
 ]
 
-const STACK = ['React 18', 'Vite 5', 'Tailwind CSS', 'Three.js', 'React Three Fiber', 'Framer Motion', 'Recharts', 'Leaflet', 'Supabase', 'PostgreSQL', 'Row-Level Security', 'Edge Functions (Deno)', 'pg_cron', 'jsPDF', 'html5-qrcode', 'Tesseract.js', 'Claude vision API']
+const STACK = ['React 18', 'Vite 5', 'Tailwind CSS', 'Three.js', 'React Three Fiber', 'Framer Motion', 'Recharts', 'Leaflet', 'Supabase', 'PostgreSQL', 'Row-Level Security', 'Edge Functions (Deno)', 'pg_cron', 'jsPDF', 'html5-qrcode', 'Tesseract.js', 'Transformers.js', 'Florence-2 (on-device AI)', 'Claude vision API']
 
 function Connector({ i }) {
   // animated data packets travelling between architecture columns
@@ -132,7 +132,7 @@ export default function About() {
             <CardHeader title="Tech stack" icon={Zap} />
             <div className="flex flex-wrap gap-1.5 p-5">{STACK.map((t) => <span key={t} className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium dark:border-white/10">{t}</span>)}</div>
             <div className="grid grid-cols-3 gap-2 border-t border-slate-100 p-5 text-center text-xs dark:border-white/5">
-              {[[Mail, 'E-mail', 'Resend'], [MessageSquare, 'SMS', 'Twilio'], [Map, 'Maps', 'OSM'], [Brain, 'AI', 'Claude'], [Database, 'DB', 'Postgres'], [ShieldCheck, 'Auth', 'JWT']].map(([I, a, b]) => (
+              {[[Mail, 'E-mail', 'Resend'], [MessageSquare, 'SMS', 'Twilio'], [Map, 'Maps', 'OSM'], [Brain, 'AI', 'Florence-2'], [Database, 'DB', 'Postgres'], [ShieldCheck, 'Auth', 'JWT']].map(([I, a, b]) => (
                 <div key={a} className="rounded-xl bg-slate-50 p-2 dark:bg-white/[.03]"><I size={16} className="mx-auto text-brand-500" /><div className="mt-1 font-semibold">{a}</div><div className="muted">{b}</div></div>
               ))}
             </div>

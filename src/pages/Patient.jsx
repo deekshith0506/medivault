@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Search, ShoppingBag, Plus, Minus, Trash2, Upload, FileCheck2, MapPin, Package, CheckCircle2, Clock, XCircle, ClipboardList, Store, ShieldAlert, Repeat, Navigation, Bell } from 'lucide-react'
+import { Search, ShoppingBag, Plus, Minus, Trash2, Upload, FileCheck2, MapPin, Package, CheckCircle2, Clock, XCircle, ClipboardList, Store, ShieldAlert, Repeat, Navigation, Bell, Wand2, Loader2 } from 'lucide-react'
+import { readHandwritingFree } from '../lib/rxreader.js'
 import { useStore, placeOrder, cancelOrder, med } from '../lib/store.js'
 import { stockMap, inr, ago, fmtDate } from '../lib/analytics.js'
 import { Card, CardHeader, Badge, Tabs, useToast, Empty, cx } from '../components/ui.jsx'
@@ -30,6 +31,28 @@ export default function Patient() {
   const [rxRef, setRxRef] = useState('')
   const [rxImg, setRxImg] = useState(null)
   const [rxOpen, setRxOpen] = useState(null)
+  const [reading, setReading] = useState(null) // null | { stage, mb }
+  // Upload a prescription photo: the free on-device AI reads it and fills the cart
+  const readRx = (file) => {
+    if (!file) return
+    setRxImg(file.name)
+    const fr = new FileReader()
+    fr.onload = async () => {
+      setReading({ stage: 'start' })
+      try {
+        const out = await readHandwritingFree(fr.result, s.medicines, (ev) => {
+          if (ev.type === 'progress' && ev.total > 5e6) setReading({ stage: 'download', mb: [Math.round(ev.loaded / 1e6), Math.round(ev.total / 1e6)] })
+          if (ev.type === 'ready' || ev.type === 'status') setReading({ stage: 'read' })
+        })
+        const ok = out.items.filter((i) => med(i.medicineId).schedule !== 'X' && (stock[i.medicineId] || 0) > 0)
+        ok.forEach((i) => setQty(i.medicineId, Math.min(i.qty, stock[i.medicineId])))
+        setTab('shop')
+        toast(ok.length ? { title: `Added ${ok.length} medicine${ok.length > 1 ? 's' : ''} from your prescription`, desc: 'Please check the quantities. A pharmacist verifies the photo before packing.' } : { tone: 'warn', title: 'Could not recognise the medicines', desc: 'Your photo is attached — add the medicines yourself, or the pharmacist will help.' })
+      } catch (e) { toast({ tone: 'error', title: 'Reader unavailable', desc: e.message }) }
+      setReading(null)
+    }
+    fr.readAsDataURL(file)
+  }
   const stock = useMemo(() => stockMap(s.batches), [s.batches])
   const home = s.pharmacies[0]
   const myOrders = s.orders.filter((o) => o.patientId === me.id)
@@ -98,6 +121,14 @@ export default function Patient() {
                 <button className="btn-primary" onClick={() => refills.forEach((r) => setQty(r.m.id, r.qty))}>Add to cart</button>
               </Card>
             )}
+            <Card className="mb-4 flex flex-wrap items-center gap-3 p-4">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-accent-500/10 text-accent-500"><Wand2 size={18} /></div>
+              <div className="min-w-0 flex-1"><div className="font-semibold">Have a prescription?</div><div className="text-xs muted">Upload a photo — our free AI reads the handwriting and adds the medicines to your cart.</div></div>
+              <label className={cx('btn-primary cursor-pointer', reading && 'pointer-events-none opacity-70')}>
+                <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { readRx(e.target.files?.[0]); e.target.value = '' }} />
+                {reading ? <><Loader2 size={15} className="animate-spin" />{reading.stage === 'download' ? `Downloading AI ${reading.mb[0]}/${reading.mb[1]} MB` : 'Reading…'}</> : <><Upload size={15} />Upload prescription</>}
+              </label>
+            </Card>
             <div className="mb-4 flex flex-wrap gap-1.5">{cats.map((c) => <button key={c} onClick={() => setCat(c)} className={cx('rounded-full px-3 py-1 text-xs font-medium transition', c === cat ? 'bg-brand-500 text-white' : 'bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10')}>{c}</button>)}</div>
             <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
               {list.map((m, i) => { const st = stock[m.id] || 0; const n = qtyIn(m.id); const [rl, rt] = RX_LABEL[m.schedule]; const alt = st === 0 ? altFor(m.id) : null; return (
@@ -140,7 +171,7 @@ export default function Patient() {
                     <div className="mt-2 grid gap-2">
                       {myRx.some((r) => r.status === 'pending') && <select className="input" value={rxRef} onChange={(e) => setRxRef(e.target.value)}><option value="">Link a doctor's prescription…</option>{myRx.filter((r) => r.status === 'pending').map((r) => <option key={r.id} value={r.id}>{r.id} · {fmtDate(r.at)}</option>)}</select>}
                       <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 p-2.5 text-sm hover:border-brand-500 dark:border-white/15">
-                        <input type="file" accept="image/*,application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setRxImg(f.name) }} />
+                        <input type="file" accept="image/*" hidden onChange={(e) => { readRx(e.target.files?.[0]); e.target.value = '' }} />
                         {rxImg ? <><FileCheck2 size={16} className="text-emerald-500" /><span className="truncate">{rxImg}</span></> : <><Upload size={16} className="text-brand-500" />Upload prescription photo</>}
                       </label>
                     </div>
