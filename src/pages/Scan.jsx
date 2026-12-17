@@ -171,8 +171,8 @@ export default function Scan() {
       setFreeCached(true)
       fillCart(out.items)
       if (out.patient) setPatient(out.patient)
-      setRx((r) => ({ ...r, busy: false, source: 'free', unmatched: out.unmatched, rows: out.rows, text: out.text }))
-      if (out.items.length) toast({ title: `Read ${out.items.length} medicine${out.items.length > 1 ? 's' : ''} from the handwriting`, desc: 'Added to the cart — check each line before dispatch.' })
+      setRx((r) => ({ ...r, busy: false, source: 'free', unmatched: out.unmatched, rows: out.rows, segments: out.segments, bodyCrop: out.bodyCrop, text: out.text }))
+      if (out.items.length || out.unmatched.length) toast({ title: `Found ${out.items.length + out.unmatched.length} medicine line${out.items.length + out.unmatched.length > 1 ? 's' : ''} in the handwriting`, desc: `${out.items.length} added to the cart${out.unmatched.length ? ` · ${out.unmatched.length} need your pick` : ''}. Please verify before dispatch.` })
     } catch (e) {
       setRx((r) => ({ ...r, busy: false, dl: null, error: 'The free AI reader could not run: ' + e.message + '. Check your internet connection for the first download.' }))
     }
@@ -282,9 +282,10 @@ export default function Scan() {
                         <div className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
                           <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider muted"><HelpCircle size={13} />Read but not in our catalog</div>
                           <div className="mt-2 space-y-2">{rx.unmatched.map((u, i) => (
-                            <div key={i} className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-100 p-2 text-xs dark:bg-white/5">
-                              {u.crop && <img src={u.crop} alt="handwritten line" className="h-8 max-w-[180px] rounded bg-white object-contain" />}
-                              <span>“{u.writtenAs}”{u.name ? ` → ${u.name}` : ''}</span>
+                            <div key={i} className="rounded-lg bg-slate-100 p-2 text-xs dark:bg-white/5">
+                              <div className="flex flex-wrap items-center gap-2">{u.crop && <img src={u.crop} alt="handwritten line" className="h-8 max-w-[180px] rounded bg-white object-contain" />}<span className="font-mono">“{u.writtenAs}”</span>{u.name ? <span>→ {u.name}</span> : null}</div>
+                              {u.suggestions?.length > 0 && <div className="mt-1.5 flex flex-wrap items-center gap-1.5"><span className="muted">Did you mean:</span>{u.suggestions.map((sg) => (
+                                <button key={sg.medicineId} onClick={() => { add(sg.medicineId, sg.qty, { confidence: 100, writtenAs: u.writtenAs }); setRx((r) => ({ ...r, unmatched: r.unmatched.filter((x) => x !== u) })); toast({ tone: 'info', title: `${med(sg.medicineId).name} added`, desc: `Qty ${sg.qty} from “${u.writtenAs}”` }) }} className="rounded-full border border-brand-500/40 bg-brand-500/10 px-2.5 py-0.5 font-semibold text-brand-700 transition hover:bg-brand-500/20 dark:text-brand-300">+ {med(sg.medicineId).name}</button>))}</div>}
                             </div>))}</div>
                           <div className="mt-1 text-[11px] muted">Pick a substitute with the search below, or refer the patient to a nearby pharmacy.</div>
                         </div>
@@ -297,7 +298,20 @@ export default function Scan() {
                       </div>
                     </div>
                   </div>
-                  {rx.source === 'free' && rx.rows.length > 0 && (
+                  {rx.source === 'free' && rx.segments?.length > 0 && (
+                    <div className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
+                      <div className="mb-2 text-xs font-semibold uppercase tracking-wider muted">Medicine section · what the AI read</div>
+                      <div className="grid gap-3 md:grid-cols-[170px_1fr]">
+                        {rx.bodyCrop && <img src={rx.bodyCrop} alt="zoomed medicine section" className="w-full rounded-lg bg-white object-contain ring-1 ring-slate-200 dark:ring-white/10" />}
+                        <div className="space-y-1.5">{rx.segments.map((sg, i) => { const it = cart.find((c) => c.writtenAs === sg); return (
+                          <div key={i} className={cx('rounded-lg p-2 text-xs', it ? (it.confidence >= 90 ? 'bg-emerald-500/10' : 'bg-amber-500/10') : 'bg-slate-100 dark:bg-white/5')}>
+                            <div className="font-mono">{sg}</div>
+                            <div className={cx('mt-0.5 font-semibold', it ? (it.confidence >= 90 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400') : 'muted')}>{it ? `→ ${med(it.medicineId).name} · qty ${it.qty}${it.confidence < 90 ? ' · please check' : ''}` : '→ needs your pick (see suggestions)'}</div>
+                          </div>) })}</div>
+                      </div>
+                    </div>
+                  )}
+                  {rx.source === 'free' && !rx.segments?.length && rx.rows.length > 0 && (
                     <div className="rounded-xl border border-slate-200 dark:border-white/10">
                       <div className="flex items-center justify-between px-3 pt-3 text-xs font-semibold uppercase tracking-wider muted"><span>What the AI read · line by line</span><span className="normal-case tracking-normal">{rx.rows.filter((r) => r.medicineId).length} matched</span></div>
                       <div className="max-h-64 space-y-1.5 overflow-auto p-3">
@@ -337,6 +351,12 @@ export default function Scan() {
                       </div>
                       <button className="btn-ghost !p-1.5 text-rose-500" onClick={() => setCart((c) => c.filter((x) => x.medicineId !== p.medicineId))}><Trash2 size={15} /></button>
                     </div>
+                    {p.alts?.length > 0 && p.confidence < 90 && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]"><span className="muted">Not right? Swap to:</span>{p.alts.filter((id) => !cart.some((c) => c.medicineId === id)).map((id) => (
+                        <button key={id} onClick={() => setCart((c) => c.map((x) => (x.medicineId === p.medicineId ? { ...x, medicineId: id, confidence: 100, alts: [] } : x)))} className="rounded-full border border-slate-300 px-2 py-0.5 font-semibold hover:border-brand-500 hover:text-brand-600 dark:border-white/15">{med(id).name}</button>))}
+                        <button onClick={() => setCart((c) => c.map((x) => (x.medicineId === p.medicineId ? { ...x, confidence: 100, alts: [] } : x)))} className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">✓ Correct</button>
+                      </div>
+                    )}
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {p.a.allocations.map((a) => { const e = expiryStatus(a.expiry); return <span key={a.batchId} className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] dark:bg-white/5">{a.batchNo} <b>×{a.take}</b> · <span className={e.d <= 30 ? 'text-orange-500' : 'muted'}>{e.label}</span></span> })}
                       {p.a.shortfall > 0 && <Badge tone="rose">short {p.a.shortfall}</Badge>}

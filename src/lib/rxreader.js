@@ -122,7 +122,7 @@ export function quantityFrom(line, form = 'Tablet') {
 export function matchMedicine(text, medicines, threshold = 0.74) {
   const words = norm(text).split(/\s+/).filter((w) => w.length >= 3)
   let best = null
-  const flat = ' ' + norm(text).replace(/\s+/g, ' ') + ' '
+  const flat = ' ' + norm(text.replace(/([a-z])(\d)|(\d)([a-z])/gi, '$1$3 $2$4')).replace(/\s+/g, ' ') + ' '   // "DSR1-0-0" → "DSR 1-0-0"
   for (const m of medicines) {
     // exact multi-word phrase (e.g. "pan dsr", "montek lc") beats single-word fuzzy hits
     for (const full of [m.name, ...(m.brands || [])].map((k) => norm(k).replace(/\s+/g, ' ').trim())) {
@@ -212,40 +212,105 @@ export function normalizeDose(t) {
   return t.replace(/×/g, 'x')
     .replace(/(?<=[\d\s-])[oO](?=[\s-]|$)|(?<=^|[\s-])[oO](?=[\s]*-)/g, '0')
     .replace(/(?<=[\d\s-])[lI|](?=[\s-]|$)|(?<=^|[\s-])[lI|](?=[\s]*-)/g, '1')
-    .replace(/(\d)\s*-\s*(\d)\s*-\s*(\d)/g, '$1-$2-$3')
-    .replace(/(\d)\s*-\s*(\d)(\d)(?!\d)/g, '$1-$2-$3')              // "0-01" → "0-0-1"
-    .replace(/x\s*(\d+)\s*d\b/gi, 'x $1 days')
+    .replace(/(?<![\d.])([0-2½])\s*[-–.\s]\s*([0-2½])\s*[-–.\s]\s*([0-2½])(?![\d.])/g, '$1-$2-$3')   // "1 0-0" → "1-0-0"
+    .replace(/(\d)\s*-\s*(\d)(\d)(?!\d)/g, '$1-$2-$3')                                          // "0-01" → "0-0-1"
+    .replace(/(?:^|(?<=[\s\d]))[xyvkw×]\s*(\d{1,2})\s*d\b/gi, ' x $1 days')                     // "y3d", "k3d", "w3d" → "x 3 days"
+    .replace(/\s{2,}/g, ' ').trim()
 }
+
+// ---- handwriting-tolerant name matching ----
+const normA = (x) => x.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim()
+function jaro(a, b) {
+  if (a === b) return 1
+  const r = Math.max(0, Math.floor(Math.max(a.length, b.length) / 2) - 1), am = [], bm = []; let m = 0
+  for (let i = 0; i < a.length; i++) for (let j = Math.max(0, i - r); j < Math.min(b.length, i + r + 1); j++) if (!bm[j] && a[i] === b[j]) { am[i] = bm[j] = true; m++; break }
+  if (!m) return 0
+  let t = 0, k = 0
+  for (let i = 0; i < a.length; i++) if (am[i]) { while (!bm[k]) k++; if (a[i] !== b[k]) t++; k++ }
+  return (m / a.length + m / b.length + (m - t / 2) / m) / 3
+}
+const jw = (a, b) => { const j = jaro(a, b); let p = 0; while (p < 4 && a[p] && a[p] === b[p]) p++; return j + p * 0.1 * (1 - j) }
+const skel = (s) => s[0] + s.slice(1).replace(/[aeiou]/g, '')
+const shape = (s) => s.replace(/[il1|]/g, 'l').replace(/[o0q]/g, 'o').replace(/rn/g, 'm').replace(/[uv]/g, 'u').replace(/[bh]/g, 'b').replace(/[nm]/g, 'n')
+function nameScore(raw, key) {
+  const a = raw.replace(/ /g, ''), b = key.replace(/ /g, '')
+  if (a.length < 3 || b.length < 3) return 0
+  const aa = a.slice(0, b.length + 2)
+  return Math.max(jw(aa, b), jw(shape(aa), shape(b)) * 0.97, jw(skel(aa), skel(b)) * 0.92)
+}
+const FORM_WORD = /^(cap|cop|c\wp|cp|tab|lab|iab|tob|t\wb|syp|syr|inj)/
+const FORM_OF = (w) => (/^(cap|cop|c\wp|cp)/.test(w) ? 'Capsule' : /^(tab|lab|iab|tob|t\wb)/.test(w) ? 'Tablet' : /^(syp|syr)/.test(w) ? 'Syrup' : /^inj/.test(w) ? 'Injection' : null)
+
+/** Rank catalog medicines for a (possibly misread) prescription line. */
+export function rankMedicines(line, medicines) {
+  const t = normA(line.replace(/^\s*(?:1ab|10b|1ob|lob|10(?=[a-z]))/i, 'tab '))
+  const form = FORM_OF(t)
+  const name = t.replace(FORM_WORD, '').trim().split(' ').slice(0, 2).join(' ')
+  return medicines.map((m) => {
+    let s = Math.max(...[m.name, m.generic, ...(m.brands || [])].map((k) => nameScore(name, normA(k))))
+    if (form) s += form === m.form ? 0.08 : -0.1
+    return { m, s }
+  }).sort((a, b) => b.s - a.s).slice(0, 3)
+}
+
+/** Split the zoomed-in text into one segment per medicine (at each Tab/Cap word). */
+export function splitSegments(text) {
+  return text
+    .replace(/([xyvkw×]\s*\d{1,2}\s*d(?:ays?)?)(?=\s*[a-z0-9])/gi, '$1\n')        // a duration ("x3d") ends a medicine entry
+    .replace(/(?<=[a-z0-9)\]])(?=(?:tab|1ab|cap|cp)\s*[a-z])/gi, '\n')
+    .replace(/\b(?=(?:tab|1ab|cap|syp|inj)\b)/gi, '\n')
+    .split('\n').map((x) => normalizeDose(x.trim())).filter((x) => /[a-z]{3}/i.test(x))
+}
+
 const MED_HINT = /\b(tab|tabs|cap|caps|syp|syr|syrup|inj|oint|drops?|t\.|c\.)\b|\d\s*-\s*\d/i
-const NOT_MED = /\b(clinic|hospital|date|mr|mrs|ms|age|sex|bp|grbs|rbs|pulse|spo2|temp|weight|timing|reg|dr|mbbs|md|signature|sign|address|mob|phone|road|cross|available)\b/i
+// header, patient and vitals lines (also when OCR glues words together, e.g. "CLINICMr", "GowdaDate")
+const NOT_MED = /\b(mr|mrs|ms|age|sex|bp|rbs|pulse|spo2|temp|weight|reg|dr|md|sign|mob|phone|road|cross)\b|clinic|hospital|nursing|date\s*[:.]|timing|grbs|mbbs|signature|address|available/i
+const DOSE_ONLY = /^[\s\d\-x.]*(days?)?[\s\d\-x.]*$/i
 
 /**
  * Read a prescription photo with the free on-device model, then turn the text
- * into cart lines. Returns items (matched), unmatched lines and every line with
- * a cropped image so the pharmacist can verify the handwriting.
+ * into cart lines. Confident matches are added; unsure ones carry ranked
+ * suggestions so the pharmacist confirms with one tap.
  */
 export async function readHandwritingFree(dataUrl, medicines, onEvent) {
   const { url, canvas } = await shrinkTo(dataUrl)
   const out = await call('read', { image: url }, onEvent)
   const sx = canvas.width / out.width, sy = canvas.height / out.height
-  const crop = (b) => {
+  const cropImg = (b, maxH = 56) => {
     const pad = 6, x = Math.max(0, b[0] * sx - pad), y = Math.max(0, b[1] * sy - pad), w = Math.min(canvas.width - x, (b[2] - b[0]) * sx + pad * 2), h = Math.min(canvas.height - y, (b[3] - b[1]) * sy + pad * 2)
-    const k = Math.min(1, 56 / h), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k))
+    const k = Math.min(1, maxH / h), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k))
     c.getContext('2d').drawImage(canvas, x, y, w, h, 0, 0, c.width, c.height)
     return c.toDataURL('image/jpeg', 0.85)
   }
-  const rows = groupRows(out.lines).map((r) => ({ ...r, text: normalizeDose(r.text), crop: crop(r.box) }))
-  const items = [], unmatched = [], seen = new Set()
-  for (const r of rows) {
-    const best = !NOT_MED.test(r.text) || MED_HINT.test(r.text) ? matchMedicine(r.text, medicines, 0.7) : null
-    if (best && !seen.has(best.m.id)) {
-      seen.add(best.m.id)
-      const dose = r.text.match(/\d-\d-\d/)?.[0], days = +(r.text.match(/(\d+)\s*days?/i)?.[1] || 0)
-      r.medicineId = best.m.id
-      items.push({ medicineId: best.m.id, qty: quantityFrom(r.text, best.m.form), confidence: Math.min(99, Math.round(best.score * 100)), writtenAs: r.text, dosage: dose, days, crop: r.crop })
-    } else if (MED_HINT.test(r.text) && !NOT_MED.test(r.text)) unmatched.push({ writtenAs: r.text, crop: r.crop })
+  const rows = groupRows(out.lines).map((r) => ({ ...r, text: normalizeDose(r.text), crop: cropImg(r.box) }))
+
+  // medicine segments: prefer the zoomed-in pass; otherwise page rows, joining a dose row to the line above it
+  let segments = out.bodyText ? splitSegments(out.bodyText) : []
+  if (segments.length < 1) {
+    segments = []
+    rows.forEach((r) => { if (NOT_MED.test(r.text) && !MED_HINT.test(r.text)) return; if (DOSE_ONLY.test(r.text) && segments.length) segments[segments.length - 1] += ' ' + r.text; else if (MED_HINT.test(r.text) || /[a-z]{4}/i.test(r.text)) segments.push(r.text) })
   }
+
+  segments = segments.filter((seg) => !(NOT_MED.test(seg) && !FORM_WORD.test(normA(seg))))   // drop clinic header, patient, vitals
+  const items = [], unmatched = [], seen = new Set()
+  for (const seg of segments) {
+    const exact = matchMedicine(seg, medicines, 0.86)
+    const ranked = rankMedicines(seg, medicines)
+    const isExact = exact && exact.score >= 0.9
+    const [top, second] = isExact ? [{ m: exact.m, s: 1 }, { s: 0 }] : ranked
+    const margin = top.s - (second?.s || 0)
+    const dose = seg.match(/\d-\d-\d/)?.[0], days = +(seg.match(/(\d+)\s*days?/i)?.[1] || 0)
+    const alts = ranked.filter((r) => r.m.id !== top.m.id).slice(0, 2).map((r) => r.m.id)
+    if (top.s >= 0.74 && margin >= 0.03 && !seen.has(top.m.id)) {
+      seen.add(top.m.id)
+      const confidence = top.s >= 0.9 && margin >= 0.08 ? 95 : top.s >= 0.85 ? 75 : 55
+      items.push({ medicineId: top.m.id, qty: quantityFrom(seg, top.m.form), confidence, writtenAs: seg, dosage: dose, days, alts })
+    } else {
+      unmatched.push({ writtenAs: seg, suggestions: ranked.filter((r) => r.s >= 0.55).map((r) => ({ medicineId: r.m.id, qty: quantityFrom(seg, r.m.form) })) })
+    }
+  }
+  rows.forEach((r) => { const it = items.find((i) => normA(r.text).includes(normA(i.writtenAs).slice(0, 6))); if (it) r.medicineId = it.medicineId })
   const joined = rows.map((r) => r.text).join('\n')
   const patient = joined.match(/(?:patient|name|mr\.?|mrs\.?|ms\.?)\s*[:\-.]?\s*([A-Za-z.]+(?: [A-Za-z.]+){0,2})/i)?.[1]?.replace(/\s+(date|age).*$/i, '').trim()
-  return { items, unmatched, rows, patient, text: joined }
+  return { items, unmatched, rows, segments, patient, text: joined + (out.bodyText ? '\n\n[medicine section]\n' + out.bodyText : ''), bodyCrop: out.body ? cropImg(out.body, 360) : null }
 }
