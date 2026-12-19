@@ -59,7 +59,8 @@ out += rows('prescriptions', ['id', 'patient_id', 'patient', 'age', 'doctor', 'i
 out += rows('orders', ['id', 'patient_id', 'pharmacy_id', 'items', 'rx_ref', 'status', 'total', 'at', 'history'], ORDERS.map((o) => [q(o.id), pidOf(emailOf(o.patientId)), q(o.pharmacyId), q(JSON.stringify(o.items)) + '::jsonb', q(o.rxRef), q(o.status), o.total, rel(o.at), q(JSON.stringify(o.history)) + '::jsonb']))
 out += '-- ---------- 6 months of sales history (for charts and monthly reports) ----------\n'
 const tx = seedTransactions()
-for (let i = 0; i < tx.length; i += 400) out += rows('transactions', ['type', 'medicine_id', 'qty', 'value', 'ref', 'at'], tx.slice(i, i + 400).map((t) => [q(t.type), q(t.medicineId), t.qty, t.value, q(t.ref), rel(t.at)]))
+// sales history is generated inside the database (keeps the file small enough to paste)
+out += `\n-- 60 days of realistic sales history, generated in the database\ninsert into transactions (type, medicine_id, qty, value, ref, at)\nselect 'OUT', m.id, q, round((q * m.price)::numeric, 2), 'POS-' || (100000 + (random() * 899999)::int), now() - (d || ' days')::interval - ((random() * 720)::int || ' minutes')::interval\nfrom generate_series(0, 59) d\ncross join lateral (select id, price from medicines order by random() limit 18 + (random() * 6)::int) m\ncross join lateral (select 1 + (random() * 4)::int as q) qq;\n`
 
 writeFileSync('supabase/seed.sql', out)
 const schema = readFileSync('supabase/schema.sql', 'utf8')
