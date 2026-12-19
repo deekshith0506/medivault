@@ -242,10 +242,20 @@ export function answer(input, state, user) {
       const order = fefoOrder(s.batches.filter((b) => b.medicineId === m.id))
       return { text: order.length ? `FEFO pick order for **${m.name}** (earliest expiry first):\n${bullet(order.slice(0, 4).map((b, i) => `${i === 0 ? '👉 ' : ''}${b.batchNo} · ${b.qty} units · rack ${b.rack} · expires ${fmtDate(b.expiry)} (${expiryStatus(b.expiry).label})`))}` : `No sellable batches of ${m.name}.`, actions: page('Open inventory', `/inventory?q=${encodeURIComponent(m.name)}`, 'inventory.view') }
     }
-    if (has(t, ['used for', 'use of', 'uses', 'what is', 'what does', 'about', 'dose', 'dosage', 'how to take', 'when to take', 'side effect', 'tell me', 'information', 'info', 'safe'])) {
-      return { text: `**${m.name}** ${m.strength} (${m.generic})\n${info ? `• **Used for:** ${info[0]}\n• **Usually:** ${info[1]}\n• **Caution:** ${info[2]}` : `• Category: ${m.category}`}\n• ${rxNote}\n_General information only — follow your doctor's or pharmacist's advice._` }
+    // what the user is really asking about this medicine
+    const asksPrice = /\b(price|prices|cost|costs|rate|mrp|charge|rupees|rs)\b/.test(t) || (/how much (is|does|for)\b/.test(t) && !/\b(take|dose|should|can i|give)\b/.test(t))
+    const asksDose = /\b(dose|dosage|doses|how many|how often|how to take|before food|after food|times a day|per day|should i take|can i take|to take|much to take)\b/.test(t) || /how much .{0,40}\b(take|have|give)\b/.test(t) || /when .{0,20}\btake\b/.test(t)
+    const asksSide = /\b(side effects?|safe|safety|caution|danger|harm|risk|pregnan|alcohol|children|kids|allergy|allergic|interaction)\b/.test(t)
+    const asksUse = /\b(why|use|used|uses|usage|purpose|benefits?|treats?|treatment|indications?|good for|helps?|works?|for what|what for|what is|what does|what are|about|tell me|explain|info|information|meant for)\b/.test(t)
+    if (asksPrice && !asksUse && !asksDose && !asksSide) return { text: `**${m.name}** ${m.strength} costs **${inr(m.price)}** per ${['Tablet', 'Capsule'].includes(m.form) ? 'tablet' : 'unit'}. ${rxNote}` }
+    if (asksUse || asksDose || asksSide) {
+      const lead = !info ? `**${m.name}** is a ${m.category.toLowerCase()} product (${m.generic}).`
+        : asksDose ? `**How ${m.name} is usually taken:** ${info[1]}.`
+          : asksSide ? `**Caution with ${m.name}:** ${info[2]}.`
+            : `**${m.name} is used for** ${info[0]}.`
+      const rest = info ? [!asksUse || asksDose || asksSide ? `**Used for:** ${info[0]}` : null, !asksDose ? `**Usually:** ${info[1]}` : null, !asksSide ? `**Caution:** ${info[2]}` : null].filter(Boolean) : [`Category: ${m.category}`]
+      return { text: `${lead}\n${bullet([...rest, `${m.strength} · ${m.form} (${m.generic})`, rxNote])}\n_General information only — follow your doctor's or pharmacist's advice._` }
     }
-    if (has(t, ['price', 'cost', 'how much', 'rate', 'mrp'])) return { text: `**${m.name}** ${m.strength} costs **${inr(m.price)}** per ${['Tablet', 'Capsule'].includes(m.form) ? 'tablet' : 'unit'}. ${rxNote}` }
     if (has(t, ['order', 'buy', 'add to cart', 'want', 'need', 'purchase']) && user.role === 'patient') {
       if (m.schedule === 'X') return { text: `**${m.name}** is a Schedule X narcotic — it can't be ordered online. Please visit the pharmacy with your prescription.` }
       if (!st) return { text: `**${m.name}** is out of stock here right now. Ask me "where can I get ${m.name}".` }
