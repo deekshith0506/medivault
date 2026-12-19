@@ -1,5 +1,11 @@
 # MediVault — Smart Medicine Management System
 
+**🌐 Live site:** https://deekshith0506.github.io/medivault/ · **📄 Project report:** [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) (architecture, ER diagram, algorithm, test cases, demo script, viva Q&A)
+
+![tests](https://github.com/deekshith0506/medivault/actions/workflows/deploy.yml/badge.svg)
+
+**Testing:** `npm test` runs 21 unit tests (FEFO, drug-schedule rules, roles, assistant). GitHub Actions runs them and the build on every push, then deploys the site.
+
 A cloud-based web app for pharmacies: live stock, FEFO dispatch, prescription/barcode scanning, role-based access, automated alerts, reports and backups.
 
 **Demo users:** Samanvitha (Admin) · Chethan G H (Pharmacist) · Deeraj (Store Manager) · Dr. Eshan (Doctor) · Deekshith (Patient, PAT-1001)

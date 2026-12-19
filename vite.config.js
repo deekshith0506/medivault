@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react'
 const isolation = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' }
 
 export default defineConfig({
+  base: process.env.BASE_PATH || '/',
   plugins: [react()],
   server: { headers: isolation },
   preview: { headers: isolation },
