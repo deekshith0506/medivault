@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import * as S from './seed.js'
 import { planIssue } from './issue.js'
-import { CLOUD, supabase, loadAll, db, signIn, subscribe as cloudSubscribe } from './cloud.js'
+import { CLOUD, supabase, loadAll, db, signIn, signUp, lockedReason, subscribe as cloudSubscribe } from './cloud.js'
 
 const KEY = 'medivault:v5'
 const uid = (p) => p + Math.random().toString(36).slice(2, 9)
@@ -85,6 +85,71 @@ export async function login(userId, password) {
   welcomePending = true
   set({ session: u, audit: audit(u, 'auth.login', 'ALLOWED', 'Signed in') }); flush(); return { ok: true }
 }
+const nextPid = () => 'PAT-' + (Math.max(1000, ...state.users.map((u) => +(u.pid || '').replace(/\D/g, '') || 0)) + 1)
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+/** Sign in with any account's email + password (demo buttons use login()). */
+export async function loginEmail(email, password) {
+  email = (email || '').trim().toLowerCase()
+  if (!EMAIL.test(email) || !password) return { ok: false, reason: 'Enter your email and password' }
+  let u
+  if (CLOUD) {
+    const res = await signIn(email, password)
+    if (res.error) return { ok: false, reason: /invalid login/i.test(res.error) ? 'Wrong email or password' : res.error }
+    u = res.user; set({ cloudReady: false })
+  } else {
+    u = state.users.find((x) => x.email?.toLowerCase() === email)
+    if (!u || password !== (u.password || 'demo-password')) return { ok: false, reason: 'Wrong email or password' }
+    if (u.active === false) return { ok: false, reason: lockedReason(u.verification, u.role, u.reviewNote) }
+  }
+  welcomePending = true
+  set({ session: u, audit: audit(u, 'auth.login', 'ALLOWED', 'Signed in with email') }); flush(); return { ok: true }
+}
+
+/**
+ * Self-registration. Patients can use the app straight away; doctors and pharmacists submit their
+ * registration credentials and stay locked until an admin verifies and approves them.
+ */
+export async function signUpUser(f) {
+  const role = ['doctor', 'pharmacist'].includes(f.role) ? f.role : 'patient', staff = role !== 'patient'
+  const email = (f.email || '').trim().toLowerCase(), name = (f.name || '').trim(), phone = (f.phone || '').trim()
+  if (name.length < 2) return { ok: false, reason: 'Enter your full name' }
+  if (!EMAIL.test(email)) return { ok: false, reason: 'Enter a valid email address' }
+  if (!/^\+?[\d\s]{10,15}$/.test(phone)) return { ok: false, reason: 'Enter a valid 10-digit phone number' }
+  if ((f.password || '').length < 8) return { ok: false, reason: 'Password must be at least 8 characters' }
+  if (f.password !== f.confirm) return { ok: false, reason: 'Passwords do not match' }
+  if (staff && !(f.regNo || '').trim()) return { ok: false, reason: `Enter your ${role === 'doctor' ? 'medical council' : 'pharmacy council'} registration number` }
+  if (staff && !(f.council || '').trim()) return { ok: false, reason: 'Select the council you are registered with' }
+  if (staff && !(f.qualification || '').trim()) return { ok: false, reason: 'Enter your qualification' }
+  const age = /^\d{1,3}$/.test(String(f.age || '')) ? +f.age : null
+  const allergies = staff ? [] : (f.allergies || '').split(',').map((a) => a.trim()).filter(Boolean).slice(0, 10)
+  const credentials = staff ? { regNo: f.regNo.trim(), council: f.council.trim(), qualification: f.qualification.trim(), workplace: (f.workplace || '').trim() } : null
+  if (CLOUD) {
+    const res = await signUp({ email, password: f.password, name, phone, role, age, gender: f.gender || '', allergies, ...(credentials || {}) })
+    if (res.error) return { ok: false, reason: res.error }
+    if (res.pending) return { ok: true, pending: true }
+    if (res.confirm) return { ok: true, confirm: true }
+    welcomePending = true; set({ session: res.user, cloudReady: false }); flush(); return { ok: true }
+  }
+  if (state.users.some((u) => u.email?.toLowerCase() === email)) return { ok: false, reason: 'An account with this email already exists. Sign in instead.' }
+  const u = { id: newId(), name, email, phone, role, active: !staff, verification: staff ? 'pending' : 'approved', credentials, pid: staff ? undefined : nextPid(), age, gender: f.gender || '', allergies, password: f.password, requestedAt: now() }
+  set({ users: [...state.users, u], audit: audit(u, staff ? 'auth.signup.request' : 'auth.signup', 'ALLOWED', staff ? `${role} registration ${credentials.regNo} awaiting approval` : `${u.pid} self-registered`) })
+  if (staff) { flush(); return { ok: true, pending: true } }
+  welcomePending = true; set({ session: u }); flush(); return { ok: true }
+}
+
+/** Admin verifies a doctor/pharmacist registration: approve unlocks the account, reject keeps it locked. */
+export function reviewRegistration(id, approve, note = '') {
+  const admin = state.session, u = userById(id)
+  if (admin?.role !== 'admin') { set({ audit: audit(admin, 'users.verify', 'DENIED', 'Only admin can verify registrations') }); return { ok: false, reason: 'Only the admin can approve registrations' } }
+  if (!u || u.verification !== 'pending') return { ok: false, reason: 'No pending registration' }
+  if (!approve && !note.trim()) return { ok: false, reason: 'Give a reason for rejecting' }
+  const patch = approve ? { active: true, verification: 'approved', reviewNote: null } : { active: false, verification: 'rejected', reviewNote: note.trim() }
+  cloud(() => db.update('profiles', id, patch), approve ? 'approve registration' : 'reject registration')
+  set({ users: state.users.map((x) => (x.id === id ? { ...x, ...patch } : x)), audit: audit(admin, approve ? 'users.verify.approve' : 'users.verify.reject', 'ALLOWED', `${u.name} · ${u.role} · reg ${u.credentials?.regNo || '-'}${approve ? '' : ` · ${note.trim()}`}`) })
+  return { ok: true }
+}
+
 export function logout() { if (CLOUD) { supabase.auth.signOut(); set({ ...fresh(), users: state.users, theme: state.theme, palette: state.palette, session: null, cloudReady: false }) } else set({ session: null }); flush() }
 export function toggleTheme() { set({ theme: state.theme === 'dark' ? 'light' : 'dark' }) }
 export function setPalette(palette) { set({ palette }); flush() }

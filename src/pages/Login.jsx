@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Pill, ShieldCheck, Zap, ScanLine, Cloud, ArrowRight, Lock, Loader2, MousePointer2 } from 'lucide-react'
+import { Pill, ShieldCheck, Zap, ScanLine, Cloud, ArrowRight, Lock, Loader2, MousePointer2, Mail, UserPlus } from 'lucide-react'
 import { useStore, login } from '../lib/store.js'
 import { ROLES } from '../lib/seed.js'
 import { cx } from '../components/ui.jsx'
 import { CLOUD, DEMO_PASSWORD } from '../lib/cloud.js'
+import AuthForms from '../components/AuthForms.jsx'
 import Scene3D from '../components/Scene3D.jsx'
 import PalettePicker from '../components/PalettePicker.jsx'
 import { switchTheme } from '../components/Layout.jsx'
@@ -40,6 +41,7 @@ export default function Login() {
   const [pw, setPw] = useState(CLOUD ? DEMO_PASSWORD : 'demo-password')
   const [err, setErr] = useState('')
   const [leaving, setLeaving] = useState(false)
+  const [mode, setMode] = useState('demo')   // demo role picker · email sign-in · sign-up
   const u = users.find((x) => x.id === sel)
   const roles = users.filter((x, i, a) => ROLES[x.role] && a.findIndex((y) => y.role === x.role) === i)
   const submit = async (e) => { e.preventDefault(); setLoading(true); setErr(''); window.location.hash = '#/'; await new Promise((r) => setTimeout(r, 450)); setLeaving(true); await new Promise((r) => setTimeout(r, 300)); const r = await login(sel, pw); if (!r.ok) { setErr(r.reason); setLoading(false); setLeaving(false) } }
@@ -85,6 +87,7 @@ export default function Login() {
           <PalettePicker />
           <button type="button" className="btn-ghost !p-2" onClick={switchTheme} title="Toggle theme" aria-label="Toggle dark mode">{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
         </div>
+        {mode !== 'demo' ? <AuthForms mode={mode} setMode={setMode} /> : (
         <motion.form onSubmit={submit} className="w-full max-w-md" variants={stagger(0.06)} initial="hidden" animate="show">
           <motion.div variants={rise} className="mb-8 flex items-center gap-2 lg:hidden"><div className="grid h-9 w-9 place-items-center rounded-xl bg-brand-600 text-white"><Pill size={18} /></div><span className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">MediVault</span></motion.div>
           <motion.h2 variants={rise} className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Welcome back</motion.h2>
@@ -114,7 +117,12 @@ export default function Login() {
             </AnimatePresence>
           </motion.button>
           <motion.p variants={rise} className="mt-4 flex items-center justify-center gap-1.5 text-xs muted"><ShieldCheck size={13} /> JWT session · Row-Level Security enforced in the cloud DB</motion.p>
+          <motion.div variants={rise} className="mt-5 flex items-center justify-center gap-2 border-t border-slate-200 pt-5 text-sm dark:border-white/10">
+            <button type="button" className="btn-ghost" onClick={() => setMode('email')}><Mail size={15} /> Sign in with email</button>
+            <button type="button" className="btn-outline" onClick={() => setMode('signup')}><UserPlus size={15} /> Create account</button>
+          </motion.div>
         </motion.form>
+        )}
       </div>
     </motion.div>
   )

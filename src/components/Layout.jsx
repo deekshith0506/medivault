@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, useOutlet, useNavigate, useLocation } from 'react-router-dom'
 import { flushSync } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -90,6 +90,10 @@ export default function Layout() {
   const loc = useLocation()
   const outlet = useOutlet()
   const toast = useToast()
+  // tell the admin when doctors/pharmacists are waiting for verification (once per session)
+  const pendingCount = useStore((st) => (st.session?.role === 'admin' ? st.users.filter((x) => x.verification === 'pending').length : 0))
+  const pendingNoted = useRef(false)
+  useEffect(() => { if (pendingCount && !pendingNoted.current) { pendingNoted.current = true; setTimeout(() => toast({ tone: 'warn', title: `${pendingCount} registration${pendingCount > 1 ? 's' : ''} awaiting verification`, desc: 'Open Users & Roles to verify and approve doctors / pharmacists.', ms: 7000 }), 2400) } }, [pendingCount])
   useEffect(() => { startLive(); if (takeWelcome() && user) setTimeout(() => toast({ tone: 'info', title: `Welcome, ${user.name.split(' ')[0]} 👋`, desc: `Signed in as ${(ROLES[user.role] || {}).label || user.role} · your workspace is ready` }), 650) }, [])
   useEffect(() => { setMobile(false); setBell(false) }, [loc.pathname])
   useEffect(() => { const k = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPal((v) => !v) } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [])

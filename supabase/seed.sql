@@ -696,8 +696,8 @@ insert into prescriptions (id,patient_id,patient,age,doctor,items,kind,status,at
 ('RX-7004',(select id from profiles where email = 'fatima.b@gmail.com'),'Fatima Begum',55,(select id from profiles where email = 'eshan@medivault.app'),'[{"medicineId":"m9","qty":2}]'::jsonb,'digital','pending',now() - interval '288 minutes');
 
 insert into orders (id,patient_id,pharmacy_id,items,rx_ref,status,total,at,history) values
-('ORD-1042',(select id from profiles where email = 'deekshith@gmail.com'),'ph1','[{"medicineId":"m1","qty":10},{"medicineId":"m8","qty":10}]'::jsonb,null,'collected',36,now() - interval '17280 minutes','[{"status":"placed","at":"2026-12-07T09:56:28.274Z"},{"status":"ready","at":"2026-12-07T11:08:28.274Z"},{"status":"collected","at":"2026-12-07T14:44:28.274Z"}]'::jsonb),
-('ORD-1057',(select id from profiles where email = 'priya.nair@gmail.com'),'ph1','[{"medicineId":"m11","qty":4},{"medicineId":"m12","qty":10}]'::jsonb,null,'placed',103,now() - interval '43 minutes','[{"status":"placed","at":"2026-12-19T09:13:16.274Z"}]'::jsonb);
+('ORD-1042',(select id from profiles where email = 'deekshith@gmail.com'),'ph1','[{"medicineId":"m1","qty":10},{"medicineId":"m8","qty":10}]'::jsonb,null,'collected',36,now() - interval '17280 minutes','[{"status":"placed","at":"2026-12-07T12:16:55.233Z"},{"status":"ready","at":"2026-12-07T13:28:55.233Z"},{"status":"collected","at":"2026-12-07T17:04:55.233Z"}]'::jsonb),
+('ORD-1057',(select id from profiles where email = 'priya.nair@gmail.com'),'ph1','[{"medicineId":"m11","qty":4},{"medicineId":"m12","qty":10}]'::jsonb,null,'placed',103,now() - interval '43 minutes','[{"status":"placed","at":"2026-12-19T11:33:43.233Z"}]'::jsonb);
 
 -- ---------- 6 months of sales history (for charts and monthly reports) ----------
 

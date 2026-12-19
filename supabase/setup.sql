@@ -14,6 +14,7 @@ drop table if exists orders, backups, schedules, audit_log, transactions, prescr
 drop function if exists issue_medicine(jsonb, text) cascade;
 drop function if exists notify_low_stock() cascade;
 drop function if exists my_role() cascade;
+drop function if exists handle_new_patient() cascade;
 drop type if exists app_role cascade;
 drop type if exists drug_schedule cascade;
 
@@ -27,7 +28,9 @@ create table profiles (
   name text not null, email text, phone text,
   role app_role not null default 'patient', active boolean not null default true,
   patient_code text unique,             -- e.g. PAT-1001, shared with the doctor
-  age int, gender text, allergies text[] default '{}'
+  age int, gender text, allergies text[] default '{}',
+  verification text not null default 'approved',  -- doctors/pharmacists who sign up start 'pending' until an admin approves
+  credentials jsonb, review_note text
 );
 
 create table medicines (
@@ -212,6 +215,33 @@ exception when others then null; end $$;
 -- create extension if not exists pg_cron;
 -- select cron.schedule('daily-backup', '30 20 * * *', $$ select net.http_post(current_setting('app.functions_url')||'/backup-now', '{}'::jsonb, headers := jsonb_build_object('Authorization','Bearer '||current_setting('app.service_key'))) $$);
 -- select cron.schedule('alerts-runner', '*/15 * * * *', $$ select net.http_post(current_setting('app.functions_url')||'/stock-alerts', '{"event":"cron"}'::jsonb, headers := jsonb_build_object('Authorization','Bearer '||current_setting('app.service_key'))) $$);
+
+-- ---------- self-registration ----------
+-- Patients are active at once; doctors/pharmacists start locked ('pending') until an admin verifies and approves them.
+create or replace function public.handle_new_patient() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare n int; m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb); r app_role; staff boolean;
+begin
+  if coalesce(m->>'signup', '') <> 'true' then return new; end if;   -- only accounts created by the app's sign-up form
+  staff := coalesce(m->>'role', '') in ('doctor', 'pharmacist');
+  r := case when staff then (m->>'role')::app_role else 'patient' end;
+  if not staff then
+    perform pg_advisory_xact_lock(4242);                              -- two sign-ups at once never get the same id
+    select coalesce(max(nullif(regexp_replace(patient_code, '\D', '', 'g'), '')::int), 1000) + 1 into n from profiles;
+  end if;
+  insert into profiles (id, name, email, phone, role, active, verification, credentials, patient_code, age, gender, allergies)
+  values (new.id, coalesce(nullif(trim(m->>'name'), ''), 'New user'), new.email, left(m->>'phone', 20), r,
+          not staff, case when staff then 'pending' else 'approved' end,
+          case when staff then jsonb_build_object('regNo', left(m->>'regNo', 40), 'council', left(m->>'council', 80),
+                                                  'qualification', left(m->>'qualification', 80), 'workplace', left(m->>'workplace', 120)) end,
+          case when staff then null else 'PAT-' || n end,
+          case when m->>'age' ~ '^\d{1,3}$' then (m->>'age')::int end, left(nullif(m->>'gender', ''), 10),
+          case when jsonb_typeof(m->'allergies') = 'array' then array(select left(x, 40) from jsonb_array_elements_text(m->'allergies') x limit 10) else '{}' end)
+  on conflict (id) do nothing;
+  return new;
+end $$;
+drop trigger if exists on_patient_signup on auth.users;
+create trigger on_patient_signup after insert on auth.users for each row execute function public.handle_new_patient();
 
 
 -- =====================================================================
@@ -912,8 +942,8 @@ insert into prescriptions (id,patient_id,patient,age,doctor,items,kind,status,at
 ('RX-7004',(select id from profiles where email = 'fatima.b@gmail.com'),'Fatima Begum',55,(select id from profiles where email = 'eshan@medivault.app'),'[{"medicineId":"m9","qty":2}]'::jsonb,'digital','pending',now() - interval '288 minutes');
 
 insert into orders (id,patient_id,pharmacy_id,items,rx_ref,status,total,at,history) values
-('ORD-1042',(select id from profiles where email = 'deekshith@gmail.com'),'ph1','[{"medicineId":"m1","qty":10},{"medicineId":"m8","qty":10}]'::jsonb,null,'collected',36,now() - interval '17280 minutes','[{"status":"placed","at":"2026-12-07T09:56:28.274Z"},{"status":"ready","at":"2026-12-07T11:08:28.274Z"},{"status":"collected","at":"2026-12-07T14:44:28.274Z"}]'::jsonb),
-('ORD-1057',(select id from profiles where email = 'priya.nair@gmail.com'),'ph1','[{"medicineId":"m11","qty":4},{"medicineId":"m12","qty":10}]'::jsonb,null,'placed',103,now() - interval '43 minutes','[{"status":"placed","at":"2026-12-19T09:13:16.274Z"}]'::jsonb);
+('ORD-1042',(select id from profiles where email = 'deekshith@gmail.com'),'ph1','[{"medicineId":"m1","qty":10},{"medicineId":"m8","qty":10}]'::jsonb,null,'collected',36,now() - interval '17280 minutes','[{"status":"placed","at":"2026-12-07T12:16:55.233Z"},{"status":"ready","at":"2026-12-07T13:28:55.233Z"},{"status":"collected","at":"2026-12-07T17:04:55.233Z"}]'::jsonb),
+('ORD-1057',(select id from profiles where email = 'priya.nair@gmail.com'),'ph1','[{"medicineId":"m11","qty":4},{"medicineId":"m12","qty":10}]'::jsonb,null,'placed',103,now() - interval '43 minutes','[{"status":"placed","at":"2026-12-19T11:33:43.233Z"}]'::jsonb);
 
 -- ---------- 6 months of sales history (for charts and monthly reports) ----------
 

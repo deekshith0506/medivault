@@ -12,7 +12,7 @@ const camel = (r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k.rep
 const snake = (r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined).map(([k, v]) => [k.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase()), v]))
 
 /** profiles row → the app's user shape */
-export const toUser = (p) => ({ id: p.id, name: p.name, email: p.email || '', phone: p.phone || '', role: p.role, active: p.active, pid: p.patient_code || undefined, age: p.age, gender: p.gender, allergies: p.allergies || [] })
+export const toUser = (p) => ({ id: p.id, name: p.name, email: p.email || '', phone: p.phone || '', role: p.role, active: p.active, pid: p.patient_code || undefined, age: p.age, gender: p.gender, allergies: p.allergies || [], verification: p.verification || 'approved', credentials: p.credentials || null, reviewNote: p.review_note || null })
 
 /** Sign in with Supabase Auth and return the matching profile. */
 export async function signIn(email, password) {
@@ -20,7 +20,28 @@ export async function signIn(email, password) {
   if (error) return { error: error.message }
   const { data: p, error: e2 } = await supabase.from('profiles').select('*').eq('id', data.user.id).single()
   if (e2 || !p) return { error: 'Signed in, but no MediVault profile is linked to this account. Run supabase/setup.sql.' }
-  if (!p.active) { await supabase.auth.signOut(); return { error: 'This account is deactivated.' } }
+  if (!p.active) { await supabase.auth.signOut(); return { error: lockedReason(p.verification, p.role, p.review_note) } }
+  return { user: toUser(p) }
+}
+
+/** Why a locked account can't sign in (shared with demo mode). */
+export const lockedReason = (verification, role, note) =>
+  verification === 'pending' ? `Your ${role} account is waiting for admin verification. You'll be able to sign in once your registration number is approved.`
+  : verification === 'rejected' ? `Your ${role} registration was not approved${note ? `: ${note}` : '.'}`
+  : 'This account is deactivated. Contact the administrator.'
+
+/**
+ * Create an account with Supabase Auth. A database trigger (supabase/signup.sql) creates the profile:
+ * patients are active at once; doctors/pharmacists stay locked until an admin approves them.
+ */
+export async function signUp({ email, password, ...meta }) {
+  const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { signup: true, ...meta } } })
+  if (error) return { error: /registered/i.test(error.message) ? 'An account with this email already exists. Sign in instead.' : error.message }
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return { error: 'An account with this email already exists. Sign in instead.' }
+  if (meta.role === 'doctor' || meta.role === 'pharmacist') { if (data.session) await supabase.auth.signOut(); return { pending: true } }
+  if (!data.session) return { confirm: true }   // "Confirm email" is on in Supabase: user must click the email link first
+  const { data: p } = await supabase.from('profiles').select('*').eq('id', data.user.id).single()
+  if (!p) return { error: 'Account created, but sign-up is not enabled in the database yet. Run supabase/signup.sql in Supabase.' }
   return { user: toUser(p) }
 }
 

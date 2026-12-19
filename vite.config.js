@@ -12,4 +12,6 @@ export default defineConfig({
   preview: { headers: isolation },
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['@huggingface/transformers'] },
+  // unit tests always run in demo mode: never against the real cloud database, even if .env has keys
+  test: { env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' } },
 })
