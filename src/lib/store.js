@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import * as S from './seed.js'
 import { planIssue } from './issue.js'
-import { CLOUD, supabase, loadAll, rpcIssue, rpcReceive, subscribe as cloudSubscribe } from './cloud.js'
+import { CLOUD, supabase, loadAll, db, signIn, subscribe as cloudSubscribe } from './cloud.js'
 
 const KEY = 'medivault:v5'
 const uid = (p) => p + Math.random().toString(36).slice(2, 9)
@@ -40,8 +40,8 @@ let saveT
 function emit(broadcast = true) {
   listeners.forEach((l) => l())
   clearTimeout(saveT)
-  saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)) } catch {} }, 150)
-  if (broadcast && bc) bc.postMessage({ type: 'sync', state: { ...state, session: undefined, theme: undefined, palette: undefined } })
+  saveT = setTimeout(save, 150)
+  if (!CLOUD && broadcast && bc) bc.postMessage({ type: 'sync', state: { ...state, session: undefined, theme: undefined, palette: undefined } })
 }
 bc && (bc.onmessage = (e) => { if (e.data?.type === 'sync') { state = { ...state, ...e.data.state, session: state.session, theme: state.theme, palette: state.palette }; emit(false) } })
 
@@ -49,7 +49,9 @@ bc && (bc.onmessage = (e) => { if (e.data?.type === 'sync') { state = { ...state
 export let welcomePending = false
 export const takeWelcome = () => { const w = welcomePending; welcomePending = false; return w }
 
-export function flush() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(state)) } catch {} }
+// in cloud mode only preferences + session are kept locally; data always comes from the database
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(CLOUD ? { session: state.session, theme: state.theme, palette: state.palette, users: state.users, medicines: state.medicines } : state)) } catch {} }
+export function flush() { clearTimeout(saveT); save() }
 export const getState = () => state
 export function set(patch) { state = { ...state, ...(typeof patch === 'function' ? patch(state) : patch) }; emit() }
 export function useStore(sel = (s) => s) { return useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => sel(state)) }
@@ -60,21 +62,30 @@ export const userById = (id) => state.users.find((u) => u.id === id)
 export const stockOf = (id, batches = state.batches) => batches.filter((b) => b.medicineId === id && new Date(b.expiry) > Date.now()).reduce((a, b) => a + b.qty, 0)
 
 function pushFeed(item) { return [{ id: uid('f'), at: now(), ...item }, ...state.feed].slice(0, 60) }
-function audit(user, action, status, detail) {
+// run a cloud write in the background; failures show up in the live feed
+function cloud(fn, label) {
+  if (!CLOUD) return
+  Promise.resolve().then(fn).catch((e) => { console.error(label, e); set({ feed: pushFeed({ kind: 'denied', text: `Cloud sync failed (${label}): ${e.message}` }) }) })
+}
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : uid('id'))
+function audit(user, action, status, detail, mirror = true) {
+  if (CLOUD && mirror) db.audit(user, action, status, detail)
   return [{ id: uid('a'), at: now(), user: user?.name || 'anonymous', role: user?.role || '-', action, status, detail }, ...state.audit].slice(0, 500)
 }
 
 // ---------- actions ----------
 export async function login(userId, password) {
-  const u = userById(userId)
+  let u = userById(userId)
   if (CLOUD) { // real Supabase Auth: the JWT carries the user id that RLS + issue_medicine() check
-    const { error } = await supabase.auth.signInWithPassword({ email: u.email, password })
-    if (error) return { ok: false, reason: error.message }
+    const res = await signIn(u.email, password)
+    if (res.error) return { ok: false, reason: res.error }
+    u = res.user
+    set({ cloudReady: false })
   }
   welcomePending = true
   set({ session: u, audit: audit(u, 'auth.login', 'ALLOWED', 'Signed in') }); flush(); return { ok: true }
 }
-export function logout() { if (CLOUD) supabase.auth.signOut(); set({ session: null }); flush() }
+export function logout() { if (CLOUD) { supabase.auth.signOut(); set({ ...fresh(), users: state.users, theme: state.theme, palette: state.palette, session: null, cloudReady: false }) } else set({ session: null }); flush() }
 export function toggleTheme() { set({ theme: state.theme === 'dark' ? 'light' : 'dark' }) }
 export function setPalette(palette) { set({ palette }); flush() }
 // assistant → patient cart hand-off
@@ -91,8 +102,10 @@ export async function issueMedicine({ items, rxRef, patient }) {
     return result
   }
   if (CLOUD) {
-    const { error } = await rpcIssue(items, rxRef)
-    if (error) { set({ audit: audit(user, 'inventory.issue', 'DENIED', error.message) }); return { ok: false, reason: error.message, steps: result.steps } }
+    try { await db.issue(items, rxRef) } catch (e) {
+      set({ audit: audit(user, 'inventory.issue', 'DENIED', e.message, false), feed: pushFeed({ kind: 'denied', text: `Blocked by database: ${e.message}`, by: user?.name }) })
+      return { ok: false, code: 'DENIED', reason: e.message, steps: [...result.steps, { ok: false, step: 'database', msg: e.message }] }
+    }
   }
   const batches = state.batches.map((b) => ({ ...b }))
   const tx = []
@@ -105,7 +118,7 @@ export async function issueMedicine({ items, rxRef, patient }) {
   if (rxPatient) state = { ...state, outbox: [{ id: uid('n'), at: now(), channel: 'sms', to: rxPatient.phone, subject: `Medicines for ${rxRef} dispensed`, body: `Hi ${rxPatient.name.split(' ')[0]}, your medicines for ${rxRef} have been dispensed at MediVault Central.`, status: 'delivered', trigger: 'event' }, ...state.outbox].slice(0, 100) }
   set({
     batches, prescriptions, transactions: [...state.transactions, ...tx],
-    audit: audit(user, 'inventory.issue', 'ALLOWED', `${rxRef || 'OTC'} · ${result.plan.map((p) => `${p.medicine.name}×${p.qty}`).join(', ')}`),
+    audit: audit(user, 'inventory.issue', 'ALLOWED', /* the database function writes its own audit row */  `${rxRef || 'OTC'} · ${result.plan.map((p) => `${p.medicine.name}×${p.qty}`).join(', ')}`),
     feed: pushFeed({ kind: 'out', text: `Dispatched ${result.plan.map((p) => `${p.medicine.name} ×${p.qty}`).join(', ')}`, by: user.name }),
   })
   checkThresholds(result.plan.map((p) => p.medicine.id))
@@ -115,7 +128,12 @@ export async function issueMedicine({ items, rxRef, patient }) {
 export async function receiveStock(b) {
   const user = state.session
   if (!['admin', 'manager'].includes(user?.role)) { set({ audit: audit(user, 'inventory.receive', 'DENIED', 'Role not permitted') }); return { ok: false, reason: 'Your role cannot receive stock' } }
-  if (CLOUD) { const { error } = await rpcReceive(b); if (error) return { ok: false, reason: error.message } }
+  if (CLOUD) {
+    try {
+      await db.insert('batches', { medicineId: b.medicineId, batchNo: b.batchNo, qty: b.qty, expiry: b.expiry.slice(0, 10), supplier: b.supplier, rack: b.rack })
+      await db.insert('transactions', { type: 'IN', medicineId: b.medicineId, qty: b.qty, by: user.id, ref: b.batchNo, value: +(b.qty * med(b.medicineId).price).toFixed(2) })
+    } catch (e) { return { ok: false, reason: e.message } }
+  }
   const m = med(b.medicineId)
   const batch = { id: uid('b'), received: now(), ...b }
   set({
@@ -138,6 +156,7 @@ export function disposeExpired() {
     audit: audit(user, 'inventory.dispose', 'ALLOWED', `${expired.length} expired batches quarantined`),
     feed: pushFeed({ kind: 'dispose', text: `Disposed ${expired.length} expired batches`, by: user.name }),
   })
+  cloud(async () => { if (!expired.length) return; await db.updateMany('batches', expired.map((b) => b.id), { qty: 0, disposed: true }); await db.insert('transactions', tx.map(({ id, ...t }) => t)) }, 'dispose')
   return { ok: true, count: expired.length }
 }
 
@@ -161,27 +180,35 @@ export function placeOrder({ items, rxRef, rxImage }) {
   if (x) { set({ audit: audit(user, 'orders.place', 'DENIED', `${x.name} is Schedule X`) }); return { ok: false, reason: `${x.name} is a Schedule X narcotic — it can only be dispensed in person.` } }
   if (meds.some((m) => m.schedule !== 'OTC') && !rxRef && !rxImage) return { ok: false, reason: 'This order contains prescription-only medicines. Upload or link a prescription.' }
   const o = { id: 'ORD-' + (Math.max(1100, ...state.orders.map((x) => +x.id.replace(/\D/g, '') || 0)) + 1), patientId: user.id, pharmacyId: 'ph1', items, rxRef: rxRef || null, rxImage: !!rxImage, total: orderTotal(items), at: now(), status: 'placed', history: [{ status: 'placed', at: now() }] }
+  cloud(() => db.insert('orders', { id: o.id, patientId: o.patientId, pharmacyId: o.pharmacyId, items: o.items, rxRef: o.rxRef, rxImage: o.rxImage, total: o.total, status: o.status, history: o.history }), 'place order')
   set({ orders: [o, ...state.orders], audit: audit(user, 'orders.place', 'ALLOWED', `${o.id} · ${items.length} items`), feed: pushFeed({ kind: 'in', text: `New online order ${o.id} from ${user.name}`, by: user.name }) })
   return { ok: true, order: o }
 }
 export function cancelOrder(id) {
   const o = state.orders.find((x) => x.id === id)
   if (!o || o.status !== 'placed' || o.patientId !== state.session?.id) return
-  set({ orders: state.orders.map((x) => (x.id === id ? stamp(x, 'cancelled') : x)) })
+  const c = stamp(o, 'cancelled'); cloud(() => db.update('orders', id, { status: c.status, history: c.history }), 'cancel order')
+  set({ orders: state.orders.map((x) => (x.id === id ? c : x)) })
 }
 /** Pharmacist accepts: runs the same issue algorithm (RBAC + Rx + FEFO). */
 export async function fulfilOrder(id) {
   const o = state.orders.find((x) => x.id === id)
   const rxRef = o.rxRef || (o.rxImage ? 'RX-UPLOAD-' + o.id : null)
   const r = await issueMedicine({ items: o.items, rxRef, patient: userById(o.patientId).name })
+  if (r.ok) { const rd = stamp(o, 'ready', { by: state.session.id }); cloud(() => db.update('orders', id, { status: rd.status, history: rd.history, by: rd.by }), 'pack order') }
   if (r.ok) set({ orders: state.orders.map((x) => (x.id === id ? stamp(x, 'ready', { by: state.session.id }) : x)), outbox: notifyPatient(o, `Order ${o.id} is ready for pickup`, `Your medicines are packed at MediVault Central, MG Road. Amount: ₹${o.total}. Show code ${o.id.slice(-4)} at the counter.`) })
   return r
 }
 export function rejectOrder(id, reason) {
   const o = state.orders.find((x) => x.id === id)
-  set({ orders: state.orders.map((x) => (x.id === id ? stamp(x, 'rejected', { note: reason }) : x)), outbox: notifyPatient(o, `Order ${o.id} could not be fulfilled`, reason), audit: audit(state.session, 'orders.reject', 'ALLOWED', `${id}: ${reason}`) })
+  const rj = stamp(o, 'rejected', { note: reason }); cloud(() => db.update('orders', id, { status: rj.status, history: rj.history, note: reason }), 'reject order')
+  set({ orders: state.orders.map((x) => (x.id === id ? rj : x)), outbox: notifyPatient(o, `Order ${o.id} could not be fulfilled`, reason), audit: audit(state.session, 'orders.reject', 'ALLOWED', `${id}: ${reason}`) })
 }
-export function completeOrder(id) { set({ orders: state.orders.map((x) => (x.id === id ? stamp(x, 'collected') : x)) }) }
+export function completeOrder(id) {
+  const o = state.orders.find((x) => x.id === id); if (!o) return
+  const c = stamp(o, 'collected'); cloud(() => db.update('orders', id, { status: c.status, history: c.history }), 'complete order')
+  set({ orders: state.orders.map((x) => (x.id === id ? c : x)) })
+}
 
 // ---------- doctor: prescriptions to a patient ID ----------
 export const patientByPid = (pid) => state.users.find((u) => u.role === 'patient' && u.pid?.toUpperCase() === pid.trim().toUpperCase())
@@ -195,6 +222,7 @@ export function createPrescription({ patientId, items = [], image = null, diagno
   if (!items.length && !image) return { ok: false, reason: 'Add at least one medicine or upload the prescription photo' }
   const id = 'RX-' + (Math.max(7100, ...state.prescriptions.map((r) => +r.id.replace(/\D/g, '') || 0)) + 1)
   const rx = { id, patientId, patient: p.name, age: p.age, doctor: user.id, items, image, diagnosis, notes, kind: image ? 'photo' : 'digital', status: 'pending', at: now() }
+  cloud(() => db.insert('prescriptions', { id: rx.id, patientId: rx.patientId, patient: rx.patient, age: rx.age, doctor: rx.doctor, items: rx.items, image: rx.image, diagnosis: rx.diagnosis, notes: rx.notes, kind: rx.kind, status: rx.status }), 'prescription')
   set({
     prescriptions: [rx, ...state.prescriptions],
     audit: audit(user, 'prescription.create', 'ALLOWED', `${id} → ${p.pid} (${rx.kind}${items.length ? ', ' + items.length + ' items' : ''})`),
@@ -210,9 +238,16 @@ export function registerPatient({ name, age, gender, phone, allergies = [] }) {
   if (!name?.trim() || !/^\+?[\d\s]{10,15}$/.test(phone || '')) return { ok: false, reason: 'Enter a name and a valid phone number' }
   if (state.users.some((u) => u.phone.replace(/\D/g, '').slice(-10) === phone.replace(/\D/g, '').slice(-10))) return { ok: false, reason: 'A patient with this phone number already exists' }
   const n = 1000 + state.users.filter((u) => u.role === 'patient').length + 1
-  const p = { id: uid('u'), pid: 'PAT-' + n, name: name.trim(), email: '', role: 'patient', phone: phone.trim(), active: true, age: +age || null, gender, allergies }
+  const p = { id: newId(), pid: 'PAT-' + n, name: name.trim(), email: '', role: 'patient', phone: phone.trim(), active: true, age: +age || null, gender, allergies }
+  cloud(() => db.insert('profiles', { id: p.id, name: p.name, phone: p.phone, role: 'patient', active: true, patientCode: p.pid, age: p.age, gender: p.gender, allergies: p.allergies }), 'register patient')
   set({ users: [...state.users, p], audit: audit(user, 'patients.register', 'ALLOWED', `${p.pid} ${p.name}`) })
   return { ok: true, patient: p }
+}
+
+/** Admin changes a user's role or status (audited, saved to the cloud). */
+export function updateUser(id, patch, msg) {
+  cloud(() => db.update('profiles', id, patch), 'update user')
+  set({ users: state.users.map((u) => (u.id === id ? { ...u, ...patch } : u)), audit: audit(state.session, 'users.update', 'ALLOWED', msg) })
 }
 
 // ---------- notifications ----------
@@ -232,11 +267,18 @@ export function runSchedule(id, manual = true) {
   const s = state.schedules.find((x) => x.id === id)
   const msg = composeMessage(s)
   const entry = { id: uid('n'), at: now(), scheduleId: id, channel: s.channel, to: s.recipients, ...msg, status: 'delivered', trigger: manual ? 'manual' : 'auto' }
+  cloud(() => db.update('schedules', id, { lastRun: now() }), 'schedule run')
   set({ outbox: [entry, ...state.outbox].slice(0, 100), schedules: state.schedules.map((x) => (x.id === id ? { ...x, lastRun: now() } : x)) })
   return entry
 }
-export function upsertSchedule(s) { set({ schedules: s.id && state.schedules.some((x) => x.id === s.id) ? state.schedules.map((x) => (x.id === s.id ? s : x)) : [...state.schedules, { ...s, id: uid('s'), lastRun: null }] }) }
-export function deleteSchedule(id) { set({ schedules: state.schedules.filter((s) => s.id !== id) }) }
+export function upsertSchedule(sc) {
+  const exists = sc.id && state.schedules.some((x) => x.id === sc.id)
+  const row = exists ? sc : { ...sc, id: newId(), lastRun: null }
+  const { name, type, channel, recipients, cron, label, active } = row
+  cloud(() => (exists ? db.update('schedules', row.id, { name, type, channel, recipients, cron, label, active }) : db.insert('schedules', { id: row.id, name, type, channel, recipients, cron, label, active })), 'save schedule')
+  set({ schedules: exists ? state.schedules.map((x) => (x.id === sc.id ? row : x)) : [...state.schedules, row] })
+}
+export function deleteSchedule(id) { cloud(() => db.remove('schedules', id), 'delete schedule'); set({ schedules: state.schedules.filter((s) => s.id !== id) }) }
 
 function checkThresholds(ids) {
   // event-driven: the moment a dispatch pushes stock under the reorder level,
@@ -253,6 +295,7 @@ export function backupNow(type = 'manual') {
   const snapshot = { ...state, session: undefined, theme: undefined, feed: undefined }
   const json = JSON.stringify(snapshot)
   const entry = { id: uid('bk'), at: now(), type, status: 'success', sizeKB: Math.round(json.length / 1024), location: CLOUD ? 'supabase-storage://backups/manual' : 'browser + download', tables: 9 }
+  if (CLOUD) { entry.id = newId(); entry.location = 'cloud snapshot (downloaded file)'; cloud(() => db.insert('backups', { id: entry.id, type, status: 'success', sizeKb: entry.sizeKB, location: entry.location, tables: 10 }), 'backup') }
   set({ backups: [entry, ...state.backups].slice(0, 30), audit: audit(state.session, 'backup.create', 'ALLOWED', `${entry.sizeKB} KB snapshot`) })
   return { entry, json }
 }
@@ -263,13 +306,21 @@ export function restore(json) {
 }
 
 // ---------- live simulation (demo) / realtime (cloud) ----------
-let started = false
+let started = false, subscribed = false
+export async function refreshCloud() {
+  if (!CLOUD || !state.session) return
+  try {
+    const d = await loadAll()
+    const me = d.users.find((u) => u.id === state.session.id)
+    set({ ...d, session: me || state.session, cloudReady: true, cloudError: null })
+  } catch (e) { console.error(e); set({ cloudReady: true, cloudError: e.message }) }
+}
 export function startLive() {
-  if (started) return; started = true
   if (CLOUD) {
-    const refresh = async () => { const d = await loadAll(); set({ medicines: d.medicines, batches: d.batches, pharmacies: d.pharmacies, network: d.network, transactions: d.transactions, prescriptions: d.prescriptions, schedules: d.schedules, backups: d.backups }) }
-    refresh().catch(console.error); cloudSubscribe(() => refresh()); return
+    refreshCloud()   // load fresh data for whoever just signed in (RLS decides what they see)
+    if (!subscribed) { subscribed = true; cloudSubscribe(() => refreshCloud()) }
   }
+  if (started) return; started = true
   setInterval(() => {
     if (document.hidden) return
     const ph = state.pharmacies[1 + Math.floor(Math.random() * (state.pharmacies.length - 1))]
@@ -279,7 +330,7 @@ export function startLive() {
     const next = Math.max(0, cur + delta)
     set({ network: { ...state.network, [ph.id]: { ...state.network[ph.id], [m.id]: next } }, feed: pushFeed({ kind: delta < 0 ? 'net-out' : 'net-in', text: `${ph.name}: ${m.name} ${delta < 0 ? '' : '+'}${delta} → ${next}`, ph: ph.id }) })
   }, 4500)
-  // daily auto-backup emulation: if none in the last 24h, create one
+  // daily auto-backup emulation (demo mode; in the cloud the scheduled Edge Function does this)
   const last = state.backups[0]
-  if (!last || Date.now() - new Date(last.at) > 86400000) backupNow('auto')
+  if (!CLOUD && (!last || Date.now() - new Date(last.at) > 86400000)) backupNow('auto')
 }

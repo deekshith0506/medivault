@@ -4,7 +4,7 @@ import { Pill, ShieldCheck, Zap, ScanLine, Cloud, ArrowRight, Lock, Loader2, Mou
 import { useStore, login } from '../lib/store.js'
 import { ROLES } from '../lib/seed.js'
 import { cx } from '../components/ui.jsx'
-import { CLOUD } from '../lib/cloud.js'
+import { CLOUD, DEMO_PASSWORD } from '../lib/cloud.js'
 import Scene3D from '../components/Scene3D.jsx'
 import PalettePicker from '../components/PalettePicker.jsx'
 import { switchTheme } from '../components/Layout.jsx'
@@ -37,7 +37,7 @@ export default function Login() {
   const theme = useStore((s) => s.theme)
   const [sel, setSel] = useState('u1')
   const [loading, setLoading] = useState(false)
-  const [pw, setPw] = useState(CLOUD ? '' : 'demo-password')
+  const [pw, setPw] = useState(CLOUD ? DEMO_PASSWORD : 'demo-password')
   const [err, setErr] = useState('')
   const [leaving, setLeaving] = useState(false)
   const u = users.find((x) => x.id === sel)

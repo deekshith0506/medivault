@@ -1,36 +1,87 @@
-// Cloud database adapter (Supabase = managed PostgreSQL + Realtime + Storage).
-// Enabled automatically when VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are set.
+// Cloud database adapter (Supabase = managed PostgreSQL + Auth + Realtime).
+// Enabled automatically when VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are set in .env.
 import { createClient } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY
-export const supabase = url && key ? createClient(url, key) : null
+export const supabase = url && key ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } }) : null
 export const CLOUD = !!supabase
+export const DEMO_PASSWORD = 'MediVault@123'
 
 const camel = (r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), v]))
+const snake = (r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined).map(([k, v]) => [k.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase()), v]))
 
-export async function loadAll() {
-  const tables = ['medicines', 'batches', 'pharmacies', 'transactions', 'prescriptions', 'schedules', 'backups', 'audit_log', 'profiles']
-  const res = await Promise.all(tables.map((t) => supabase.from(t).select('*')))
-  const out = {}
-  res.forEach((r, i) => { if (r.error) throw r.error; out[tables[i]] = r.data.map(camel) })
-  const { data: ns } = await supabase.from('network_stock').select('*')
-  const network = {}
-  ;(ns || []).forEach((r) => { (network[r.pharmacy_id] ||= {})[r.medicine_id] = r.qty })
-  return { ...out, network }
+/** profiles row → the app's user shape */
+export const toUser = (p) => ({ id: p.id, name: p.name, email: p.email || '', phone: p.phone || '', role: p.role, active: p.active, pid: p.patient_code || undefined, age: p.age, gender: p.gender, allergies: p.allergies || [] })
+
+/** Sign in with Supabase Auth and return the matching profile. */
+export async function signIn(email, password) {
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) return { error: error.message }
+  const { data: p, error: e2 } = await supabase.from('profiles').select('*').eq('id', data.user.id).single()
+  if (e2 || !p) return { error: 'Signed in, but no MediVault profile is linked to this account. Run supabase/setup.sql.' }
+  if (!p.active) { await supabase.auth.signOut(); return { error: 'This account is deactivated.' } }
+  return { user: toUser(p) }
 }
 
-// Atomic FEFO issue with server-side role check (see supabase/schema.sql)
-export const rpcIssue = (items, rxRef) => supabase.rpc('issue_medicine', { p_items: items.map((i) => ({ medicine_id: i.medicineId, qty: i.qty })), p_rx_ref: rxRef || null })
-export const rpcReceive = (b) => supabase.from('batches').insert({ medicine_id: b.medicineId, batch_no: b.batchNo, qty: b.qty, expiry: b.expiry, supplier: b.supplier, rack: b.rack })
-export const rpcBackup = () => supabase.functions.invoke('backup-now')
-export const rpcRunSchedule = (id) => supabase.functions.invoke('stock-alerts', { body: { scheduleId: id } })
+const all = async (table, order) => {
+  // page through large tables (PostgREST returns max 1000 rows per request)
+  let rows = [], from = 0
+  for (;;) {
+    let q = supabase.from(table).select('*').range(from, from + 999)
+    if (order) q = q.order(order, { ascending: true })
+    const { data, error } = await q
+    if (error) throw new Error(`${table}: ${error.message}`)
+    rows = rows.concat(data); if (data.length < 1000) break; from += 1000
+  }
+  return rows
+}
 
+/** Load everything the signed-in role may see (RLS filters the rest). */
+export async function loadAll() {
+  const [medicines, batches, pharmacies, ns, transactions, prescriptions, orders, schedules, backups, audit, profiles] = await Promise.all([
+    all('medicines'), all('batches'), all('pharmacies'), all('network_stock'), all('transactions', 'at'), all('prescriptions'), all('orders'),
+    all('schedules').catch(() => []), all('backups').catch(() => []), all('audit_log').catch(() => []), all('profiles'),
+  ])
+  const network = {}
+  ns.forEach((r) => { (network[r.pharmacy_id] ||= {})[r.medicine_id] = r.qty })
+  const nameOf = Object.fromEntries(profiles.map((p) => [p.id, p.name]))
+  return {
+    medicines: medicines.map((m) => ({ ...camel(m), price: +m.price, brands: m.brands || [] })).sort((a, b) => +a.id.slice(1) - +b.id.slice(1)),
+    batches: batches.map((b) => ({ ...camel(b), expiry: new Date(b.expiry + 'T23:59:59').toISOString() })),
+    pharmacies: pharmacies.sort((a, b) => +a.id.slice(2) - +b.id.slice(2)),
+    network,
+    transactions: transactions.map((t) => ({ ...camel(t), value: +t.value })),
+    prescriptions: prescriptions.map(camel).sort((a, b) => new Date(b.at) - new Date(a.at)),
+    orders: orders.map((o) => ({ ...camel(o), total: +o.total, rxImage: o.rx_image })).sort((a, b) => new Date(b.at) - new Date(a.at)),
+    schedules: schedules.map(camel),
+    backups: backups.map((b) => ({ ...camel(b), sizeKB: b.size_kb })).sort((a, b) => new Date(b.at) - new Date(a.at)),
+    audit: audit.map((a) => ({ id: 'a' + a.id, at: a.at, user: a.user_name || nameOf[a.user_id] || '—', role: a.role || '-', action: a.action, status: a.status, detail: a.detail })).sort((a, b) => new Date(b.at) - new Date(a.at)),
+    users: profiles.map(toUser),
+  }
+}
+
+// ---------- writes (RLS decides what each role may do) ----------
+const must = async (p) => { const { data, error } = await p; if (error) throw new Error(error.message); return data }
+export const db = {
+  issue: async (items, rxRef) => {
+    const res = await must(supabase.rpc('issue_medicine', { p_items: items.map((i) => ({ medicine_id: i.medicineId, qty: i.qty })), p_rx_ref: rxRef || null }))
+    if (res && res.ok === false) throw new Error(res.reason || res.code)
+    return res
+  },
+  insert: (table, row) => must(supabase.from(table).insert(Array.isArray(row) ? row.map(snake) : snake(row))),
+  update: (table, id, patch) => must(supabase.from(table).update(snake(patch)).eq('id', id)),
+  updateMany: (table, ids, patch) => must(supabase.from(table).update(snake(patch)).in('id', ids)),
+  remove: (table, id) => must(supabase.from(table).delete().eq('id', id)),
+  audit: (user, action, status, detail) => supabase.from('audit_log').insert({ user_id: user?.id || null, user_name: user?.name || null, role: user?.role || null, action, status, detail }).then(() => {}, () => {}),
+}
+
+/** Realtime: reload when stock, orders or prescriptions change anywhere. */
 export function subscribe(onChange) {
-  const ch = supabase.channel('live-stock')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'batches' }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'network_stock' }, onChange)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'transactions' }, onChange)
-    .subscribe()
+  let t
+  const bump = () => { clearTimeout(t); t = setTimeout(onChange, 400) }
+  const ch = supabase.channel('medivault-live')
+  for (const table of ['batches', 'network_stock', 'transactions', 'orders', 'prescriptions']) ch.on('postgres_changes', { event: '*', schema: 'public', table }, bump)
+  ch.subscribe()
   return () => supabase.removeChannel(ch)
 }

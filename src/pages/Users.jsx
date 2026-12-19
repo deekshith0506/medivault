@@ -1,11 +1,11 @@
-import { useStore, set, logAllowed } from '../lib/store.js'
+import { useStore, updateUser } from '../lib/store.js'
 import { ROLES } from '../lib/seed.js'
 import { Card, Badge, PageHeader, useToast } from '../components/ui.jsx'
 
 export default function UsersPage() {
   const s = useStore()
   const toast = useToast()
-  const update = (id, patch, msg) => { set({ users: s.users.map((u) => (u.id === id ? { ...u, ...patch } : u)) }); logAllowed('users.update', msg); toast({ title: 'User updated', desc: msg }) }
+  const update = (id, patch, msg) => { updateUser(id, patch, msg); toast({ title: 'User updated', desc: msg }) }
   return (
     <div>
       <PageHeader title="Users & Roles" sub="Assign one role per user. Changes take effect on next sign-in and are audited." />

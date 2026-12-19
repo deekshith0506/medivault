@@ -89,3 +89,16 @@ src/lib/      seed.js · rbac.js · fefo.js · issue.js · store.js · cloud.js 
 src/pages/    Login, Dashboard, Pharmacist, Inventory, Scan, Network, Reports, Alerts, Security, Users
 supabase/     schema.sql (tables, RLS, issue_medicine, triggers, cron) · seed.sql · functions/
 ```
+
+## ☁️ Cloud mode (Supabase)
+
+1. Create a free project at supabase.com.
+2. Open **SQL Editor → New query**, paste all of `supabase/setup.sql`, and click **Run**. It creates the tables, security rules, the dispense function, the demo data and the demo logins. You should see "MediVault is ready ✅".
+3. Create a `.env` file next to `package.json`:
+   ```
+   VITE_SUPABASE_URL=https://<your-project>.supabase.co
+   VITE_SUPABASE_ANON_KEY=<publishable / anon key>
+   ```
+4. Run `npm run dev`. The sidebar shows **Cloud DB connected**. Every login uses the password **MediVault@123**.
+
+All stock, orders, prescriptions, users, schedules, backups and audit logs are stored in PostgreSQL. Row Level Security enforces each role, and changes reach every open browser in real time.
