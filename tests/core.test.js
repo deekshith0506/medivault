@@ -80,3 +80,30 @@ describe('AI assistant answers the question that was asked', () => {
   it('emergencies point to emergency help', () => { expect(ask('chest pain and cant breathe')).toMatch(/108|112|emergency/) })
   it('never returns an empty answer', () => { for (const q of ['hi', 'asdfgh', 'help', 'price of dolo']) expect(ask(q).length).toBeGreaterThan(5) })
 })
+
+import { computeInvoice, amountInWords } from '../src/lib/invoice.js'
+import { reorderPlan } from '../src/lib/reorder.js'
+describe('GST invoice', () => {
+  it('backs 5% GST out of MRP and splits CGST/SGST equally', () => {
+    const c = computeInvoice([{ name: 'X', qty: 2, price: 52.5, category: 'Analgesic' }])
+    expect(c.total).toBe(105); expect(c.taxable).toBe(100); expect(c.cgst).toBe(2.5); expect(c.sgst).toBe(2.5)
+  })
+  it('totals always add up', () => {
+    const c = computeInvoice([{ qty: 3, price: 33.33, category: 'a' }, { qty: 1, price: 7, category: 'b' }])
+    expect(Math.round((c.taxable + c.cgst + c.sgst) * 100) / 100).toBe(c.total)
+  })
+  it('writes amounts in Indian words', () => { expect(amountInWords(125000)).toBe('Rupees One Lakh Twenty Five Thousand Only') })
+})
+describe('Smart reorder', () => {
+  const m = { id: 'm1', name: 'A', strength: '', price: 10, reorderLevel: 20 }
+  const tx = Array.from({ length: 60 }, (_, i) => ({ type: 'OUT', medicineId: 'm1', qty: 5, at: new Date(NOW - i * DAY).toISOString() }))
+  it('forecasts days left from the sales rate', () => {
+    const [r] = reorderPlan({ medicines: [m], batches: [{ medicineId: 'm1', qty: 50, expiry: exp(100) }], transactions: tx })
+    expect(r.rate).toBe(5); expect(Math.round(r.daysLeft)).toBe(10); expect(r.urgency).toBe('soon')
+    expect(r.suggest).toBe(150) // 5/day × 35 days + 20 reorder level − 50 in stock = 145 → rounded up to 150
+  })
+  it('ignores expired stock', () => {
+    const [r] = reorderPlan({ medicines: [m], batches: [{ medicineId: 'm1', qty: 500, expiry: exp(-1) }], transactions: tx })
+    expect(r.stock).toBe(0); expect(r.urgency).toBe('out')
+  })
+})

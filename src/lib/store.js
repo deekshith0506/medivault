@@ -118,11 +118,14 @@ export async function issueMedicine({ items, rxRef, patient }) {
   if (rxPatient) state = { ...state, outbox: [{ id: uid('n'), at: now(), channel: 'sms', to: rxPatient.phone, subject: `Medicines for ${rxRef} dispensed`, body: `Hi ${rxPatient.name.split(' ')[0]}, your medicines for ${rxRef} have been dispensed at MediVault Central.`, status: 'delivered', trigger: 'event' }, ...state.outbox].slice(0, 100) }
   set({
     batches, prescriptions, transactions: [...state.transactions, ...tx],
-    audit: audit(user, 'inventory.issue', 'ALLOWED', /* the database function writes its own audit row */  `${rxRef || 'OTC'} · ${result.plan.map((p) => `${p.medicine.name}×${p.qty}`).join(', ')}`),
+    // in cloud mode the database function writes its own audit row, so it isn't mirrored again
+    audit: audit(user, 'inventory.issue', 'ALLOWED', `${rxRef || 'OTC'} · ${result.plan.map((p) => `${p.medicine.name}×${p.qty}`).join(', ')}`, false),
     feed: pushFeed({ kind: 'out', text: `Dispatched ${result.plan.map((p) => `${p.medicine.name} ×${p.qty}`).join(', ')}`, by: user.name }),
   })
   checkThresholds(result.plan.map((p) => p.medicine.id))
-  return result
+  const invoice = { no: 'INV-' + Date.now().toString().slice(-8), at: now(), by: user.name, rxRef: rxRef || null, patient: patient || rxPatient?.name || 'Walk-in customer',
+    lines: result.plan.flatMap((p) => p.allocations.map((a) => ({ name: p.medicine.name, strength: p.medicine.strength, category: p.medicine.category, schedule: p.medicine.schedule, batch: a.batchNo, expiry: a.expiry, qty: a.take, price: p.medicine.price }))) }
+  return { ...result, invoice }
 }
 
 export async function receiveStock(b) {

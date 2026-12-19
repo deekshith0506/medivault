@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Search, ShoppingBag, Plus, Minus, Trash2, Upload, FileCheck2, MapPin, Package, CheckCircle2, Clock, XCircle, ClipboardList, Store, ShieldAlert, Repeat, Navigation, Bell, Wand2, Loader2 } from 'lucide-react'
+import { FileText, Search, ShoppingBag, Plus, Minus, Trash2, Upload, FileCheck2, MapPin, Package, CheckCircle2, Clock, XCircle, ClipboardList, Store, ShieldAlert, Repeat, Navigation, Bell, Wand2, Loader2 } from 'lucide-react'
 import { readHandwritingFree } from '../lib/rxreader.js'
 import { useStore, placeOrder, cancelOrder, med, takeCartQueue } from '../lib/store.js'
 import { stockMap, inr, ago, fmtDate } from '../lib/analytics.js'
 import { Card, CardHeader, Badge, Tabs, useToast, Empty, cx } from '../components/ui.jsx'
 import { RxView } from './Doctor.jsx'
+import { downloadInvoice } from '../lib/invoice.js'
+import { usePalette } from '../components/charts.jsx'
 import Scene3D from '../components/Scene3D.jsx'
 
 const hav = (a, b) => { const r = (x) => (x * Math.PI) / 180; const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)) }
@@ -24,6 +26,7 @@ export default function Patient() {
   const nav = useNavigate()
   const toast = useToast()
   const me = s.session
+  const pc = usePalette()
   const [tab, setTab] = useState('shop')
   const [params] = useSearchParams()
   const [q, setQ] = useState(params.get('q') || '')
@@ -201,6 +204,7 @@ export default function Patient() {
                 <Badge tone={failed ? 'rose' : o.status === 'ready' ? 'sky' : o.status === 'collected' ? 'emerald' : 'amber'} dot>{failed ? o.status : STEP_LABEL[o.status]}</Badge>
                 {o.status === 'ready' && <div className="rounded-xl bg-sky-500/10 px-3 py-1.5 text-sm">Pickup code <b className="font-mono tracking-widest">{o.id.slice(-4)}</b></div>}
                 {o.status === 'placed' && <button className="btn-ghost ml-auto text-rose-500" onClick={() => cancelOrder(o.id)}>Cancel</button>}
+                {['ready', 'collected'].includes(o.status) && <button className="btn-ghost ml-auto" onClick={() => downloadInvoice({ no: 'INV-' + o.id.replace(/\D/g, ''), at: o.history?.find((h) => h.status === 'ready')?.at || o.at, patient: me.name + (me.pid ? ` (${me.pid})` : ''), rxRef: o.rxRef, by: 'MediVault Central', lines: o.items.map((i) => { const m = med(i.medicineId) || {}; return { name: m.name, strength: m.strength, category: m.category, schedule: m.schedule, qty: i.qty, price: m.price || 0 } }) }, pc.raw.brand[600])}><FileText size={15} /> Invoice</button>}
               </div>
               {!failed ? (
                 <div className="mt-5 flex items-center">

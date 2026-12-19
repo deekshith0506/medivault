@@ -183,12 +183,15 @@ FEFO vs FIFO: FIFO issues the batch *received* first. If a newer delivery expire
 9. **Automation**: scheduled email/SMS reports, low-stock alerts.
 10. **Security and audit**: users, roles, audit log, backups and restore.
 11. **AI assistant**: role-aware help for every user.
+12. **GST tax invoice**: a PDF bill for every sale and every patient order, with GSTIN, drug licence, batch, expiry, CGST/SGST split (GST backed out of MRP) and the amount in words.
+13. **Smart reorder (sales forecasting)**: predicts each medicine's run-out date from its 60-day sales rate and suggests an order quantity (lead time + 30 days of cover + reorder level). Generates a purchase-order PDF in one click.
+14. **Installable app (PWA)**: "Install app" adds MediVault to the phone or desktop home screen. It opens full-screen like a native app, and the app shell loads even offline.
 
 ## 10. Testing
 
 | Type | Tool | What is checked |
 |---|---|---|
-| Unit tests (21) | Vitest: `npm test` | FEFO order, spill-over, expired stock never issued, schedule rules, role denials, invalid quantities, assistant answers |
+| Unit tests (26) | Vitest: `npm test` | FEFO order, spill-over, expired stock never issued, schedule rules, role denials, invalid quantities, assistant answers, GST maths, reorder forecast |
 | Database security | SQL + live Supabase | Pharmacist OTC ✅; amoxicillin without Rx ❌; doctor dispense ❌; patient ordering Schedule X ❌ (RLS); audit rows written |
 | End-to-end | Playwright | Every role signs in, pages load, no console errors, phone layout has no overflow |
 | CI | GitHub Actions | Tests and build run automatically on every push; the site deploys only if they pass |
@@ -230,7 +233,7 @@ Sample test cases:
 - Scheduled cloud backups through pg_cron (the script is included but commented out); manual backup downloads work today.
 - Supplier purchase orders and GST billing / invoices.
 - Native mobile app (React Native) sharing the same backend.
-- Demand forecasting from sales history.
+- Seasonal demand forecasting (monsoon fevers, winter coughs) on top of the current 60-day sales-rate model.
 
 ## 14. Conclusion
 MediVault meets its goal of a secure, cloud-hosted medicine management system. Data is centralised in the cloud, the database enforces drug-schedule law and role permissions, FEFO cuts expiry wastage, and every action is auditable. Patients get online ordering and AI-assisted prescription reading on top of that.

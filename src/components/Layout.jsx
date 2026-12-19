@@ -11,6 +11,7 @@ import { CLOUD } from '../lib/cloud.js'
 import { ago } from '../lib/analytics.js'
 import { cx, Badge, useToast } from './ui.jsx'
 import PalettePicker from './PalettePicker.jsx'
+import InstallButton from './InstallButton.jsx'
 import Assistant from './Assistant.jsx'
 
 export const NAV = [
@@ -137,6 +138,7 @@ export default function Layout() {
             </button>
             <div className="ml-auto flex items-center gap-0.5 sm:gap-1.5">
               <div className="mr-2 hidden items-center gap-2 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 md:flex dark:text-emerald-400"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ring rounded-full bg-emerald-500" /><span className="relative h-2 w-2 rounded-full bg-emerald-500" /></span>LIVE</div>
+              <InstallButton />
               <PalettePicker />
               <button className="btn-ghost relative !p-2" onClick={switchTheme} title="Toggle theme" aria-label="Toggle dark mode"><AnimatePresence mode="wait" initial={false}><motion.span key={theme} className="block" initial={{ rotate: -90, scale: 0.5, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} exit={{ rotate: 90, scale: 0.5, opacity: 0 }} transition={{ duration: 0.25 }}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</motion.span></AnimatePresence></button>
               <div className="relative">

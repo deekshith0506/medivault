@@ -23,4 +23,9 @@ window.addEventListener('pointermove', (e) => {
   })
 }, { passive: true })
 document.documentElement.classList.toggle('dark', getState().theme === 'dark')
+// Installable app (PWA): register the service worker in production builds
+if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {}))
+// keep the browser's install prompt so the top bar can offer an "Install app" button
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__installPrompt = e; window.dispatchEvent(new Event('mv:installable')) })
+window.addEventListener('appinstalled', () => { window.__installPrompt = null; window.dispatchEvent(new Event('mv:installable')) })
 ReactDOM.createRoot(document.getElementById('root')).render(<ErrorBoundary><App /></ErrorBoundary>)

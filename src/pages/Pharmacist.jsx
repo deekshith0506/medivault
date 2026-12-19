@@ -2,12 +2,16 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { RxView } from './Doctor.jsx'
 import { ClipboardList, Hourglass, PackageX, Truck, ScanLine, CheckCircle2, User, Zap, BellRing, ShoppingBag, XCircle, FileCheck2 } from 'lucide-react'
+import { downloadInvoice } from '../lib/invoice.js'
+import { usePalette } from '../components/charts.jsx'
+import { FileText } from 'lucide-react'
 import { useStore, issueMedicine, med, fulfilOrder, rejectOrder, completeOrder } from '../lib/store.js'
 import { computeKPIs, inr, ago, fmtTime } from '../lib/analytics.js'
 import { allocateFEFO, expiryStatus, fefoOrder } from '../lib/fefo.js'
 import { Card, CardHeader, Kpi, Badge, PageHeader, useToast, SCHEDULE_TONE, Modal, Empty } from '../components/ui.jsx'
 
 export function IssueResult({ result, onClose }) {
+  const pc = usePalette()
   if (!result) return null
   return (
     <Modal open onClose={onClose} title={result.ok ? 'Dispatch successful' : 'Dispatch rejected'}>
@@ -20,7 +24,10 @@ export function IssueResult({ result, onClose }) {
         ))}
         {!result.ok && <div className="rounded-xl bg-rose-500/10 p-3 text-sm text-rose-600 dark:text-rose-400"><b>{result.code}</b>: {result.reason}. Logged to audit trail.</div>}
       </div>
-      <div className="mt-5 flex justify-end"><button className="btn-primary" onClick={onClose}>Done</button></div>
+      <div className="mt-5 flex justify-end gap-2">
+        {result.ok && result.invoice && <button className="btn-outline" onClick={() => downloadInvoice(result.invoice, pc.raw.brand[600])}><FileText size={16} /> GST invoice (PDF)</button>}
+        <button className="btn-primary" onClick={onClose}>Done</button>
+      </div>
     </Modal>
   )
 }

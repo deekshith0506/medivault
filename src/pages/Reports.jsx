@@ -6,6 +6,7 @@ import { can } from '../lib/rbac.js'
 import { monthlyReport, inr, fmtDate, toCSV, downloadFile, computeKPIs, stockMap } from '../lib/analytics.js'
 import { Card, CardHeader, Kpi, Badge, PageHeader, Tabs, useToast, SCHEDULE_TONE } from '../components/ui.jsx'
 import { useChartTheme, usePalette } from '../components/charts.jsx'
+import SmartReorder from '../components/SmartReorder.jsx'
 
 export default function Reports() {
   const s = useStore()
@@ -78,6 +79,7 @@ export default function Reports() {
           </div>}
         </div>
       </Card>
+      <SmartReorder />
     </div>
   )
 }

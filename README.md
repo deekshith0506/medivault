@@ -1,10 +1,12 @@
 # MediVault — Smart Medicine Management System
 
+**New:** 📱 installable app (PWA) · 🧾 GST tax invoices · 📈 smart reorder forecasting with purchase orders
+
 **🌐 Live site:** https://deekshith0506.github.io/medivault/ · **📄 Project report:** [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md) (architecture, ER diagram, algorithm, test cases, demo script, viva Q&A)
 
 ![tests](https://github.com/deekshith0506/medivault/actions/workflows/deploy.yml/badge.svg)
 
-**Testing:** `npm test` runs 21 unit tests (FEFO, drug-schedule rules, roles, assistant). GitHub Actions runs them and the build on every push, then deploys the site.
+**Testing:** `npm test` runs 26 unit tests (FEFO, drug-schedule rules, roles, assistant, GST invoice, reorder forecast). GitHub Actions runs them and the build on every push, then deploys the site.
 
 A cloud-based web app for pharmacies: live stock, FEFO dispatch, prescription/barcode scanning, role-based access, automated alerts, reports and backups.
 
