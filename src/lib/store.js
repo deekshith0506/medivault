@@ -5,7 +5,7 @@ import * as S from './seed.js'
 import { planIssue } from './issue.js'
 import { CLOUD, supabase, loadAll, rpcIssue, rpcReceive, subscribe as cloudSubscribe } from './cloud.js'
 
-const KEY = 'medivault:v4'
+const KEY = 'medivault:v5'
 const uid = (p) => p + Math.random().toString(36).slice(2, 9)
 const now = () => new Date().toISOString()
 
@@ -77,6 +77,9 @@ export async function login(userId, password) {
 export function logout() { if (CLOUD) supabase.auth.signOut(); set({ session: null }); flush() }
 export function toggleTheme() { set({ theme: state.theme === 'dark' ? 'light' : 'dark' }) }
 export function setPalette(palette) { set({ palette }); flush() }
+// assistant → patient cart hand-off
+export function queueCart(items) { set({ cartQueue: items }) }
+export function takeCartQueue() { const q = state.cartQueue || []; if (q.length) set({ cartQueue: [] }); return q }
 export function resetDemo() { const s = state.session; state = { ...fresh(), session: s, theme: state.theme, palette: state.palette }; emit() }
 
 /** Runs the issue algorithm. Rejected attempts are audited too. */

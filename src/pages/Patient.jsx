@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, ShoppingBag, Plus, Minus, Trash2, Upload, FileCheck2, MapPin, Package, CheckCircle2, Clock, XCircle, ClipboardList, Store, ShieldAlert, Repeat, Navigation, Bell, Wand2, Loader2 } from 'lucide-react'
 import { readHandwritingFree } from '../lib/rxreader.js'
-import { useStore, placeOrder, cancelOrder, med } from '../lib/store.js'
+import { useStore, placeOrder, cancelOrder, med, takeCartQueue } from '../lib/store.js'
 import { stockMap, inr, ago, fmtDate } from '../lib/analytics.js'
 import { Card, CardHeader, Badge, Tabs, useToast, Empty, cx } from '../components/ui.jsx'
 import { RxView } from './Doctor.jsx'
@@ -34,6 +34,9 @@ export default function Patient() {
   const [rxImg, setRxImg] = useState(null)
   const [rxOpen, setRxOpen] = useState(null)
   const [reading, setReading] = useState(null) // null | { stage, mb }
+  // items the assistant asked to add
+  const cartQueue = useStore((st) => st.cartQueue)
+  useEffect(() => { const q = takeCartQueue(); if (q.length) { q.forEach((i) => setQty(i.medicineId, Math.min(i.qty, stock[i.medicineId] || i.qty))); setTab('shop'); toast({ title: 'Added to your cart', desc: q.map((i) => `${med(i.medicineId).name} ×${i.qty}`).join(', ') }) } }, [cartQueue])
   // Upload a prescription photo: the free on-device AI reads it and fills the cart
   const readRx = (file) => {
     if (!file) return
@@ -136,7 +139,7 @@ export default function Patient() {
               {list.map((m, i) => { const st = stock[m.id] || 0; const n = qtyIn(m.id); const [rl, rt] = RX_LABEL[m.schedule]; const alt = st === 0 ? altFor(m.id) : null; return (
                 <Card key={m.id} className="flex animate-fade-up flex-col p-4" style={{ animationDelay: Math.min(i, 12) * 25 + 'ms' }}>
                   <div className="flex items-start gap-3">
-                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-500/15 to-accent-500/15 text-lg">{{ Tablet: '💊', Capsule: '💊', Injection: '💉', Syrup: '🧴', Inhaler: '🌬️', Powder: '🥤' }[m.form] || '💊'}</div>
+                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-500/15 to-accent-500/15 text-lg">{{ Tablet: '💊', Capsule: '💊', Injection: '💉', Syrup: '🍶', Inhaler: '🌬️', Powder: '🥤', Balm: '🫙', Lozenge: '🍬', Sachet: '🧂', Gel: '🧴', Liquid: '🧴', Pack: '🩹', Ointment: '🧴', Bottle: '🧴', Chocolate: '🍫' }[m.form] || '💊'}</div>
                     <div className="min-w-0 flex-1"><div className="font-semibold leading-tight">{m.name} <span className="font-normal muted">{m.strength}</span></div><div className="text-xs muted">{m.generic} · {m.form}</div></div>
                   </div>
                   <div className="mt-3 flex items-center gap-2"><Badge tone={rt}>{rl}</Badge></div>

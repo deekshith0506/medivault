@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, createContext, useContext, useCallback, useId } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { createPortal } from 'react-dom'
 import { useTilt, SPRING, EASE } from './motion.jsx'
 import { X, CheckCircle2, AlertTriangle, Info, XCircle } from 'lucide-react'
 
@@ -71,7 +72,7 @@ export function Kpi({ label, value, format = (v) => Math.round(v).toLocaleString
 
 export function Modal({ open, onClose, title, children, wide }) {
   useEffect(() => { const k = (e) => e.key === 'Escape' && onClose?.(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-50 grid place-items-center p-4">
@@ -83,7 +84,8 @@ export function Modal({ open, onClose, title, children, wide }) {
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   )
 }
 
@@ -97,7 +99,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[360px] max-w-[calc(100vw-2rem)] flex-col gap-2">
+      <div className="pointer-events-none fixed right-4 top-20 z-[60] flex w-[360px] max-w-[calc(100vw-2rem)] flex-col gap-2">
         <AnimatePresence initial={false}>
           {items.map((t) => { const Ic = I[t.tone]; return (
             <motion.div key={t.id} layout initial={{ opacity: 0, x: 60, scale: 0.95 }} animate={{ opacity: 1, x: 0, scale: 1 }} exit={{ opacity: 0, x: 60, scale: 0.95, transition: { duration: 0.2 } }} transition={SPRING}

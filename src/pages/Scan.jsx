@@ -14,7 +14,7 @@ import { ReceiveModal } from './Inventory.jsx'
 
 export { parsePrescription }
 
-const SAMPLE_RX = `CITY CARE CLINIC — Dr. Meera Shah, MBBS MD
+const SAMPLE_RX = `CITY CARE CLINIC — Dr. Eshan, MBBS MD
 Reg No. KMC 45821
 RX-7105        Date: ${new Date().toLocaleDateString('en-IN')}
 Patient: Kavya Menon   Age: 34 F
@@ -24,7 +24,7 @@ Patient: Kavya Menon   Age: 34 F
 3. Tab Montek LC         0-0-1  x 5 days
 4. Amoxicillin 500mg cap 1-1-1  x 5 days
 
-Sign: Dr. Meera Shah`
+Sign: Dr. Eshan`
 
 function renderSample() {
   const c = document.createElement('canvas'); c.width = 900; c.height = 560

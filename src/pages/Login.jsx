@@ -45,7 +45,7 @@ export default function Login() {
   const submit = async (e) => { e.preventDefault(); setLoading(true); setErr(''); window.location.hash = '#/'; await new Promise((r) => setTimeout(r, 450)); setLeaving(true); await new Promise((r) => setTimeout(r, 300)); const r = await login(sel, pw); if (!r.ok) { setErr(r.reason); setLoading(false); setLeaving(false) } }
 
   return (
-    <motion.div className="mesh grid min-h-screen bg-slate-50 lg:grid-cols-[1.15fr_1fr] dark:bg-ink-950" animate={leaving ? { opacity: 0, scale: 1.02, filter: 'blur(8px)' } : { opacity: 1, scale: 1, filter: 'blur(0px)' }} transition={{ duration: 0.3 }}>
+    <motion.div className="mesh grid min-h-screen bg-slate-50 lg:grid-cols-[1.15fr_1fr] dark:bg-ink-950" animate={leaving ? { opacity: 0, scale: 1.02, filter: 'blur(8px)' } : { opacity: 1, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none', transform: 'none' } }} transition={{ duration: 0.3 }}>
       {/* ---------- 3D brand panel ---------- */}
       <div className="relative hidden overflow-hidden lg:block">
         <div className="absolute inset-0 transition-[background] duration-700" style={{ background: 'radial-gradient(120% 90% at 20% 10%, rgb(var(--brand-700)) 0%, rgb(var(--brand-900)) 35%, rgb(var(--brand-950)) 70%, #020617 100%)' }} />

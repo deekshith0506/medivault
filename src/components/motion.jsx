@@ -7,7 +7,7 @@ export const SPRING = { type: 'spring', stiffness: 520, damping: 40, mass: 0.8 }
 
 export const pageVariants = {
   initial: { opacity: 0, y: 14, filter: 'blur(6px)' },
-  enter: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.42, ease: EASE } },
+  enter: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { duration: 0.42, ease: EASE }, transitionEnd: { filter: 'none', transform: 'none' } },
   exit: { opacity: 0, y: -8, filter: 'blur(4px)', transition: { duration: 0.18, ease: 'easeIn' } },
 }
 

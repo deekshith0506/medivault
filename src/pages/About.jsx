@@ -28,7 +28,7 @@ const REQS = [
   ['Less wastage through FEFO', 'FEFO vs FIFO simulation shows money saved', Leaf, '/', 'dashboard.view'],
   ['Scheduled e-mail / SMS', 'Cron schedules + instant low-stock SMS to pharmacists', BellRing, '/alerts', 'alerts.manage'],
 ]
-const EXTRAS = [['Patient portal', 'Order for pickup, track status, refill reminders', '/shop', 'shop.use'], ["Doctor's desk", 'e-Prescriptions to a Patient ID with allergy alerts', '/doctor', 'doctor.view'], ['Audit trail', 'Every allowed and denied action is recorded', '/security', 'audit.view']]
+const EXTRAS = [['AI assistant', 'Role-aware chat helper with live data on every page', '/about', 'about.view'], ['Patient portal', 'Order for pickup, track status, refill reminders', '/shop', 'shop.use'], ["Doctor's desk", 'e-Prescriptions to a Patient ID with allergy alerts', '/doctor', 'doctor.view'], ['Audit trail', 'Every allowed and denied action is recorded', '/security', 'audit.view']]
 
 const PIPELINE = [
   ['Authenticate', 'Valid, active session (JWT)', Lock],
@@ -39,7 +39,7 @@ const PIPELINE = [
   ['Commit + audit', 'Atomic deduction, log, alerts', CheckCircle2],
 ]
 
-const STACK = ['React 18', 'Vite 5', 'Tailwind CSS', 'Three.js', 'React Three Fiber', 'Framer Motion', 'Recharts', 'Leaflet', 'Supabase', 'PostgreSQL', 'Row-Level Security', 'Edge Functions (Deno)', 'pg_cron', 'jsPDF', 'html5-qrcode', 'Tesseract.js', 'Transformers.js', 'Florence-2 (on-device AI)', 'Claude vision API']
+const STACK = ['React 18', 'Vite 5', 'Tailwind CSS', 'Three.js', 'React Three Fiber', 'Framer Motion', 'Recharts', 'Leaflet', 'Supabase', 'PostgreSQL', 'Row-Level Security', 'Edge Functions (Deno)', 'pg_cron', 'jsPDF', 'html5-qrcode', 'Tesseract.js', 'Transformers.js', 'Florence-2 (on-device AI)', 'MediVault Assistant', 'Claude vision API']
 
 function Connector({ i }) {
   // animated data packets travelling between architecture columns

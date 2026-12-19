@@ -11,6 +11,7 @@ import { CLOUD } from '../lib/cloud.js'
 import { ago } from '../lib/analytics.js'
 import { cx, Badge, useToast } from './ui.jsx'
 import PalettePicker from './PalettePicker.jsx'
+import Assistant from './Assistant.jsx'
 
 export const NAV = [
   { to: '/doctor', label: "Doctor's Desk", icon: FileSignature, perm: 'doctor.view', group: 'Main' },
@@ -125,7 +126,7 @@ export default function Layout() {
 
   return (
     <>
-      <motion.div className="mesh min-h-screen bg-slate-50 dark:bg-ink-950" animate={leaving ? { opacity: 0, scale: 0.985, filter: 'blur(6px)' } : { opacity: 1, scale: 1, filter: 'blur(0px)' }} transition={{ duration: 0.3, ease: 'easeIn' }}>
+      <motion.div className="mesh min-h-screen bg-slate-50 dark:bg-ink-950" animate={leaving ? { opacity: 0, scale: 0.985, filter: 'blur(6px)' } : { opacity: 1, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none', transform: 'none' } }} transition={{ duration: 0.3, ease: 'easeIn' }}>
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200/80 bg-white/70 backdrop-blur-xl lg:block dark:border-white/[.06] dark:bg-ink-900/70">{side('d')}</aside>
         <AnimatePresence>{mobile && <div className="fixed inset-0 z-40 lg:hidden"><motion.div className="absolute inset-0 bg-black/50" onClick={() => setMobile(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} /><motion.aside className="relative h-full w-64 bg-white dark:bg-slate-950" initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }} transition={SPRING}>{side('m')}</motion.aside></div>}</AnimatePresence>
         <div className="lg:pl-64">
@@ -167,6 +168,7 @@ export default function Layout() {
           </main>
         </div>
         <Palette open={pal} onClose={() => setPal(false)} />
+        <Assistant />
       </motion.div>
     </>
   )

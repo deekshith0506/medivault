@@ -16,12 +16,12 @@ export const ROLES = {
 }
 
 export const USERS = [
-  { id: 'u1', name: 'Ananya Rao', email: 'admin@medivault.app', role: 'admin', phone: '+91 98450 11111', active: true },
-  { id: 'u2', name: 'Rahul Verma', email: 'rahul@medivault.app', role: 'pharmacist', phone: '+91 98450 22222', active: true },
+  { id: 'u1', name: 'Samanvitha', email: 'samanvitha@medivault.app', role: 'admin', phone: '+91 98450 11111', active: true },
+  { id: 'u2', name: 'Chethan G H', email: 'chethan@medivault.app', role: 'pharmacist', phone: '+91 98450 22222', active: true },
   { id: 'u3', name: 'Sneha Iyer', email: 'sneha@medivault.app', role: 'pharmacist', phone: '+91 98450 33333', active: true },
-  { id: 'u4', name: 'Karthik N', email: 'karthik@medivault.app', role: 'manager', phone: '+91 98450 44444', active: true },
-  { id: 'u5', name: 'Dr. Meera Shah', email: 'meera@medivault.app', role: 'doctor', phone: '+91 98450 55555', active: true },
-  { id: 'u7', pid: 'PAT-1001', name: 'Arjun Kumar', email: 'arjun.k@gmail.com', role: 'patient', phone: '+91 99000 77777', active: true, age: 42, gender: 'M', allergies: ['Penicillin'] },
+  { id: 'u4', name: 'Deeraj', email: 'deeraj@medivault.app', role: 'manager', phone: '+91 98450 44444', active: true },
+  { id: 'u5', name: 'Dr. Eshan', email: 'eshan@medivault.app', role: 'doctor', phone: '+91 98450 55555', active: true },
+  { id: 'u7', pid: 'PAT-1001', name: 'Deekshith', email: 'deekshith@gmail.com', role: 'patient', phone: '+91 99000 77777', active: true, age: 21, gender: 'M', allergies: ['Penicillin'] },
   { id: 'u8', pid: 'PAT-1002', name: 'Priya Nair', email: 'priya.nair@gmail.com', role: 'patient', phone: '+91 99000 88888', active: true, age: 29, gender: 'F', allergies: [] },
   { id: 'u9', pid: 'PAT-1003', name: 'S. Ramesh', email: 'ramesh.s@gmail.com', role: 'patient', phone: '+91 99000 99999', active: true, age: 67, gender: 'M', allergies: ['NSAID'] },
   { id: 'u10', pid: 'PAT-1004', name: 'Fatima Begum', email: 'fatima.b@gmail.com', role: 'patient', phone: '+91 99000 11111', active: true, age: 55, gender: 'F', allergies: [] },
@@ -53,16 +53,47 @@ const M = [
   ['Ondansetron', 'Ondansetron', 'Tablet', '4 mg', 'Gastro', 'H', 5.4, 120],
   ['Pan-D', 'Pantoprazole + Domperidone', 'Capsule', '40/30 mg', 'Gastro', 'H', 12.5, 150],
   ['Montek LC', 'Montelukast + Levocetirizine', 'Tablet', '10/5 mg', 'Antiallergic', 'H', 16, 120],
+  // everyday OTC medicines
+  ['Saridon', 'Propyphenazone + Paracetamol + Caffeine', 'Tablet', '150/250/50 mg', 'Analgesic', 'OTC', 4.5, 150],
+  ['Disprin', 'Aspirin (soluble)', 'Tablet', '350 mg', 'Analgesic', 'OTC', 1.2, 150],
+  ['Avil', 'Pheniramine', 'Tablet', '25 mg', 'Antiallergic', 'H', 1.1, 120],
+  // syrups
+  ['Calpol Syrup', 'Paracetamol (paediatric)', 'Syrup', '120 mg/5 ml · 60 ml', 'Analgesic', 'OTC', 38, 50],
+  ['Benadryl Cough Syrup', 'Diphenhydramine + Ammonium chloride', 'Syrup', '150 ml', 'Respiratory', 'OTC', 135, 40],
+  ['Ascoril LS Syrup', 'Ambroxol + Levosalbutamol + Guaiphenesin', 'Syrup', '100 ml', 'Respiratory', 'H', 118, 40],
+  ['Digene Gel', 'Magaldrate + Simethicone (antacid)', 'Syrup', '200 ml', 'Gastro', 'OTC', 165, 40],
+  ['Cremaffin Syrup', 'Liquid paraffin + Milk of magnesia', 'Syrup', '225 ml', 'Gastro', 'OTC', 210, 25],
+  ['Zincovit Syrup', 'Multivitamin + Zinc', 'Syrup', '200 ml', 'Supplement', 'OTC', 115, 30],
+  // daily essentials
+  ['Vicks VapoRub', 'Menthol + Camphor + Eucalyptus oil', 'Balm', '25 ml', 'Respiratory', 'OTC', 95, 60],
+  ['Strepsils', 'Amylmetacresol + Dichlorobenzyl alcohol', 'Lozenge', '8 lozenges', 'Respiratory', 'OTC', 42, 80],
+  ['ENO Fruit Salt', 'Sodium bicarbonate + Citric acid', 'Sachet', '5 g', 'Gastro', 'OTC', 10, 200],
+  ['Volini Gel', 'Diclofenac + Menthol + Linseed oil', 'Gel', '30 g', 'Analgesic', 'OTC', 145, 40],
+  ['Dettol Antiseptic Liquid', 'Chloroxylenol', 'Liquid', '125 ml', 'First aid', 'OTC', 75, 40],
+  ['Band-Aid Strips', 'Adhesive bandage', 'Pack', '10 strips', 'First aid', 'OTC', 30, 60],
+  ['Betadine Ointment', 'Povidone-iodine 5%', 'Ointment', '15 g', 'First aid', 'OTC', 110, 30],
+  ['Hand Sanitizer', 'Ethyl alcohol 70%', 'Bottle', '100 ml', 'Personal care', 'OTC', 50, 60],
+  ['N95 Face Mask', 'N95 respirator', 'Pack', '1 mask', 'Personal care', 'OTC', 45, 80],
+  ['Glucon-D', 'Dextrose + Vitamin C', 'Powder', '500 g', 'Wellness', 'OTC', 220, 30],
+  // chocolates & confectionery
+  ['Dairy Milk Chocolate', 'Milk chocolate', 'Chocolate', '50 g', 'Confectionery', 'OTC', 50, 60],
+  ['5 Star Chocolate', 'Caramel & nougat chocolate bar', 'Chocolate', '40 g', 'Confectionery', 'OTC', 20, 80],
+  ['KitKat', 'Chocolate-coated wafer', 'Chocolate', '37 g', 'Confectionery', 'OTC', 25, 80],
+  ['Sugar Free Dark Chocolate', 'Dark chocolate with stevia (diabetic-friendly)', 'Chocolate', '40 g', 'Confectionery', 'OTC', 90, 30],
+  ['Halls Lozenges', 'Menthol & eucalyptus candy', 'Lozenge', '9 pieces', 'Confectionery', 'OTC', 10, 120],
 ]
 
 // Common Indian brand names so prescriptions written by brand are recognised
 const BRANDS = {
-  Paracetamol: ['Dolo', 'Crocin', 'Calpol', 'Pacimol'], Amoxicillin: ['Mox', 'Novamox', 'Amoxil'], Azithromycin: ['Azee', 'Azithral', 'Zithromax'],
+  Paracetamol: ['Dolo', 'Crocin', 'Pacimol', 'P-650'], Amoxicillin: ['Mox', 'Novamox', 'Amoxil'], Azithromycin: ['Azee', 'Azithral', 'Zithromax'],
   Metformin: ['Glycomet', 'Gluconorm', 'Glyciphage'], Atorvastatin: ['Atorva', 'Lipitor', 'Storvas'], Amlodipine: ['Amlong', 'Stamlo', 'Amlopress'],
   Pantoprazole: ['Pan', 'Pantop', 'Pantocid', 'Pan40'], Cetirizine: ['Cetzine', 'Okacet', 'Alerid'], 'Insulin Glargine': ['Lantus', 'Basalog', 'Glaritus'],
   'Salbutamol Inhaler': ['Asthalin', 'Ventolin'], 'ORS Sachet': ['Electral', 'ORS'], Ibuprofen: ['Brufen', 'Ibugesic'], Ceftriaxone: ['Monocef', 'Intacef'],
   Alprazolam: ['Alprax', 'Restyl'], Tramadol: ['Tramazac', 'Contramal'], 'Vitamin D3': ['Uprise', 'Calcirol', 'D-Rise'], Losartan: ['Losar', 'Repace'],
   Omeprazole: ['Omez', 'Ocid'], Levothyroxine: ['Thyronorm', 'Eltroxin', 'Thyrox'], 'Dolo Cold Syrup': ['Sinarest', 'Coldact'], Ondansetron: ['Emeset', 'Ondem', 'Vomikind'],
+  'Calpol Syrup': ['Calpol', 'Crocin Syrup', 'P-125'], 'Benadryl Cough Syrup': ['Benadryl'], 'Ascoril LS Syrup': ['Ascoril', 'Ascoril LS'], 'Digene Gel': ['Digene', 'Gelusil'], 'Cremaffin Syrup': ['Cremaffin'],
+  'Zincovit Syrup': ['Zincovit'], 'Vicks VapoRub': ['Vicks'], 'ENO Fruit Salt': ['ENO'], 'Volini Gel': ['Volini'], 'Dettol Antiseptic Liquid': ['Dettol'], 'Band-Aid Strips': ['Band-Aid', 'Bandaid'], 'Betadine Ointment': ['Betadine'],
+  'Dairy Milk Chocolate': ['Dairy Milk', 'Cadbury'], '5 Star Chocolate': ['5 Star', 'Five Star'], 'Halls Lozenges': ['Halls'], 'N95 Face Mask': ['Mask', 'N95'], 'Hand Sanitizer': ['Sanitizer', 'Sanitiser'],
   'Pan-D': ['PanD', 'Pan DSR', 'Pantop-D', 'Pantocid DSR', 'Panto DSR', 'Pan'], 'Montek LC': ['Montek', 'Montair LC', 'Montelukast', 'Levocet M', 'Monticope'],
 }
 
@@ -140,17 +171,17 @@ export function seedTransactions() {
 }
 
 export const PRESCRIPTIONS = [
-  { id: 'RX-7001', patientId: 'u7', patient: 'Arjun Kumar', age: 42, doctor: 'u5', items: [{ medicineId: 'm4', qty: 30 }, { medicineId: 'm5', qty: 30 }], kind: 'digital', status: 'pending', at: daysFromNow(-0.05) },
+  { id: 'RX-7001', patientId: 'u7', patient: 'Deekshith', age: 21, doctor: 'u5', items: [{ medicineId: 'm4', qty: 30 }, { medicineId: 'm5', qty: 30 }], kind: 'digital', status: 'pending', at: daysFromNow(-0.05) },
   { id: 'RX-7002', patientId: 'u8', patient: 'Priya Nair', age: 29, doctor: 'u5', items: [{ medicineId: 'm3', qty: 3 }, { medicineId: 'm8', qty: 10 }], kind: 'digital', status: 'pending', at: daysFromNow(-0.08) },
   { id: 'RX-7003', patientId: 'u9', patient: 'S. Ramesh', age: 67, doctor: 'u5', items: [{ medicineId: 'm15', qty: 10 }, { medicineId: 'm7', qty: 14 }], kind: 'digital', status: 'pending', at: daysFromNow(-0.12) },
   { id: 'RX-7004', patientId: 'u10', patient: 'Fatima Begum', age: 55, doctor: 'u5', items: [{ medicineId: 'm9', qty: 2 }], kind: 'digital', status: 'pending', at: daysFromNow(-0.2) },
 ]
 
 export const SCHEDULES = [
-  { id: 's1', name: 'Low-stock alert', type: 'low_stock', channel: 'email', recipients: 'rahul@medivault.app, karthik@medivault.app', cron: '0 9 * * *', label: 'Daily · 09:00', active: true, lastRun: daysFromNow(-0.6) },
+  { id: 's1', name: 'Low-stock alert', type: 'low_stock', channel: 'email', recipients: 'chethan@medivault.app, deeraj@medivault.app', cron: '0 9 * * *', label: 'Daily · 09:00', active: true, lastRun: daysFromNow(-0.6) },
   { id: 's2', name: 'Expiry watch (≤ 30 days)', type: 'expiry', channel: 'sms', recipients: '+91 98450 22222', cron: '0 8 * * 1', label: 'Weekly · Mon 08:00', active: true, lastRun: daysFromNow(-3) },
   { id: 's3', name: 'End-of-day stock summary', type: 'daily_summary', channel: 'email', recipients: 'sneha@medivault.app', cron: '30 21 * * *', label: 'Daily · 21:30', active: true, lastRun: daysFromNow(-0.4) },
-  { id: 's4', name: 'Monthly usage & compliance report', type: 'monthly_report', channel: 'email', recipients: 'admin@medivault.app', cron: '0 7 1 * *', label: 'Monthly · 1st 07:00', active: true, lastRun: daysFromNow(-15) },
+  { id: 's4', name: 'Monthly usage & compliance report', type: 'monthly_report', channel: 'email', recipients: 'samanvitha@medivault.app', cron: '0 7 1 * *', label: 'Monthly · 1st 07:00', active: true, lastRun: daysFromNow(-15) },
 ]
 
 export function seedBackups() {

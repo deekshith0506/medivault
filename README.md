@@ -2,6 +2,8 @@
 
 A cloud-based web app for pharmacies: live stock, FEFO dispatch, prescription/barcode scanning, role-based access, automated alerts, reports and backups.
 
+**Demo users:** Samanvitha (Admin) · Chethan G H (Pharmacist) · Deeraj (Store Manager) · Dr. Eshan (Doctor) · Deekshith (Patient, PAT-1001)
+
 **Stack:** React 18 + Vite · Tailwind CSS · **Three.js (React Three Fiber)** · **Framer Motion** · **Transformers.js + Florence-2 (on-device AI)** · Recharts · Leaflet (OpenStreetMap) · Tesseract.js (OCR) · html5-qrcode · jsPDF · **Supabase** (PostgreSQL, Auth, Realtime, Storage, Edge Functions, pg_cron)
 
 ## Run it
@@ -51,6 +53,15 @@ With no `.env` it runs in **Demo mode**: data is kept in the browser and a simul
 5. As **Admin**, open **Security → Issue-algorithm tester**. Choose Doctor + Tramadol (H1) to get ACCESS_DENIED, and Pharmacist without an Rx to get denied as well.
 6. Sign in as **Patient**: add Paracetamol + Amoxicillin, upload any photo as the prescription, then place the order. Switch to **Pharmacist**, go to Online orders → Accept & pack. Switch back to **Patient**: the order shows *Ready for pickup* with a pickup code.
 7. **Reports → Export PDF**, then **Alerts → ▶ Run now** to see the message preview.
+
+## MediVault Assistant (AI helper for every role)
+Click **Ask AI** (bottom-right, on every page). The assistant answers from a built-in knowledge base plus the app's **live data**, and only shows what the signed-in role may see:
+- **Patient:** stock and price of any product, what a medicine is for and how it's usually taken, order tracking with pickup code, prescriptions, Patient ID, nearest pharmacy with stock, browsing (chocolates, syrups, first aid…), and **Add to cart** straight from the chat.
+- **Pharmacist:** dispensing queue, FEFO batch to pick first, expiring and low stock, step-by-step guides.
+- **Store manager / Admin:** summary KPIs, sales today, wastage saved by FEFO, compliance, blocked access attempts, last backup.
+- **Doctor:** patient lookup by ID, **allergy check** ("Can PAT-1001 take Amoxicillin?"), alternatives, prescription guides.
+- **Everyone:** how-to guides for every feature, explanations (FEFO, Schedule H/H1/X, RBAC…), troubleshooting, and an emergency safety reply (call 108 / 112).
+It runs fully in the browser: instant, private, no API key. Code: `src/lib/assistant.js` (knowledge + intents) and `src/components/Assistant.jsx` (chat UI).
 
 ## AI prescription reader (handwriting) — free, no API key
 Doctors' handwriting can't be read by ordinary OCR, so MediVault runs **Microsoft Florence-2**, an open-source vision model, **inside the browser** with Transformers.js in a Web Worker. No server, no API key, no cost.
