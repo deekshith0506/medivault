@@ -4,7 +4,9 @@ import { CLOUD, supabase } from './cloud.js'
 const KEY_STORE = 'medivault:anthropic-key'
 export const getApiKey = () => { try { return localStorage.getItem(KEY_STORE) || '' } catch { return '' } }
 export const setApiKey = (k) => { try { k ? localStorage.setItem(KEY_STORE, k.trim()) : localStorage.removeItem(KEY_STORE) } catch {} }
-export const aiAvailable = () => CLOUD || !!getApiKey()
+// The server-side Claude reader is optional: set VITE_RX_FUNCTION=1 after deploying supabase/functions/read-prescription.
+const RX_FN = CLOUD && import.meta.env.VITE_RX_FUNCTION === '1'
+export const aiAvailable = () => RX_FN || !!getApiKey()
 
 // JSON schema the model must answer in (structured outputs)
 export const RX_SCHEMA = {
@@ -67,7 +69,7 @@ async function toBase64(dataUrl) {
 /** Read a prescription image with Claude. Returns the parsed JSON (RX_SCHEMA). */
 export async function readWithAI(dataUrl, medicines) {
   const data = await toBase64(dataUrl)
-  if (CLOUD) { // production: API key stays on the server (supabase/functions/read-prescription)
+  if (RX_FN) { // production: API key stays on the server (supabase/functions/read-prescription)
     const { data: out, error } = await supabase.functions.invoke('read-prescription', { body: { image: data, mediaType: 'image/jpeg' } })
     if (error) throw new Error(error.message)
     return out

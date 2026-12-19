@@ -5,7 +5,6 @@ import { useStore, issueMedicine, med } from '../lib/store.js'
 import { can } from '../lib/rbac.js'
 import { allocateFEFO, expiryStatus } from '../lib/fefo.js'
 import { inr } from '../lib/analytics.js'
-import { CLOUD } from '../lib/cloud.js'
 import { parsePrescription, readWithAI, aiAvailable, getApiKey, setApiKey, enhanceForOCR, matchMedicine, readHandwritingFree, isFreeModelCached, preloadFreeModel, FREE_MODEL_MB } from '../lib/rxreader.js'
 import { Card, CardHeader, Badge, PageHeader, Tabs, useToast, SCHEDULE_TONE, Modal, Empty, cx } from '../components/ui.jsx'
 import Barcode from '../components/Barcode.jsx'
@@ -234,7 +233,7 @@ export default function Scan() {
         <Card className="p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Tabs value={tab} onChange={setTab} tabs={[{ value: 'barcode', label: 'Barcode', icon: ScanLine }, { value: 'rx', label: 'Prescription', icon: FileText }]} />
-            {tab === 'rx' && <button onClick={() => setKeyOpen(true)} title="AI reader settings" className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400"><Wand2 size={13} />{aiAvailable() ? (CLOUD ? 'AI reader: Claude (cloud)' : 'AI reader: Claude') : 'AI reader: free · on-device'}</button>}
+            {tab === 'rx' && <button onClick={() => setKeyOpen(true)} title="AI reader settings" className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400"><Wand2 size={13} />{aiAvailable() ? 'AI reader: Claude' : 'AI reader: free · on-device'}</button>}
           </div>
 
           {tab === 'barcode' ? (
