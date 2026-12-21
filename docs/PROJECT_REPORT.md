@@ -186,13 +186,14 @@ FEFO vs FIFO: FIFO issues the batch *received* first. If a newer delivery expire
 12. **GST tax invoice**: a PDF bill for every sale and every patient order, with GSTIN, drug licence, batch, expiry, CGST/SGST split (GST backed out of MRP) and the amount in words.
 13. **Smart reorder (sales forecasting)**: predicts each medicine's run-out date from its 60-day sales rate and suggests an order quantity (lead time + 30 days of cover + reorder level). Generates a purchase-order PDF in one click.
 15. **Self-registration with professional verification**: patients sign up and can order immediately (they get a PAT-xxxx ID). Doctors and pharmacists sign up with their council registration number, council and qualification. Their account is created **locked**, and the admin checks the number against the official register (NMC / Pharmacy Council) before approving or rejecting with a reason. The database never lets anyone sign themselves up as admin or manager.
+16. **Drug–drug interaction checker**: every medicine is tagged by its active ingredients (so combination products like Saridon or Dolo Cold are caught), and 12 clinically established rules flag dangerous pairs as Severe, Major, Moderate or Minor. Examples: opioid + benzodiazepine (severe), paracetamol taken twice (major), ibuprofen + aspirin (major), NSAID + losartan (moderate). Warnings appear on the Doctor's Desk (checked against the patient's prescriptions from the last 30 days), in Scan & Dispatch (a severe pair needs the pharmacist's confirmation, which is audited), in the patient's cart, and in the AI assistant ("can I take ibuprofen with disprin?").
 14. **Installable app (PWA)**: "Install app" adds MediVault to the phone or desktop home screen. It opens full-screen like a native app, and the app shell loads even offline.
 
 ## 10. Testing
 
 | Type | Tool | What is checked |
 |---|---|---|
-| Unit tests (34) | Vitest: `npm test` | FEFO order, spill-over, expired stock never issued, schedule rules, role denials, invalid quantities, assistant answers, GST maths, reorder forecast, sign-up validation, doctor/pharmacist approval flow |
+| Unit tests (46) | Vitest: `npm test` | FEFO order, spill-over, expired stock never issued, schedule rules, role denials, invalid quantities, assistant answers, GST maths, reorder forecast, sign-up validation, doctor/pharmacist approval flow, drug–drug interactions |
 | Database security | SQL + live Supabase | Pharmacist OTC ✅; amoxicillin without Rx ❌; doctor dispense ❌; patient ordering Schedule X ❌ (RLS); audit rows written |
 | End-to-end | Playwright | Every role signs in, pages load, no console errors, phone layout has no overflow |
 | CI | GitHub Actions | Tests and build run automatically on every push; the site deploys only if they pass |
@@ -228,6 +229,7 @@ Sample test cases:
 - **How does realtime work?** PostgreSQL logical replication → Supabase Realtime → websocket → React store refresh.
 - **Is the AI sending data out?** No. Florence-2 runs in the browser via WebAssembly; prescription images never leave the device.
 - **How do new users join? Can anyone become a doctor?** Patients sign up freely. Doctors and pharmacists submit their council registration number. A database trigger creates their account locked (`active = false`, `verification = 'pending'`), and since `my_role()` ignores inactive accounts they have zero access until the admin verifies the number and approves. A sign-up request for the admin role is turned into a plain patient account by the database.
+- **Do you check drug interactions?** Yes. Medicines are tagged by active ingredient, and rules flag dangerous combinations by severity. A severe combination (e.g. tramadol + alprazolam) blocks dispatch until the pharmacist confirms with the prescriber, and that override is written to the audit trail. It is decision support, not a replacement for clinical judgement.
 - **Scalability?** PostgreSQL with indexes, stateless frontend on a CDN, Supabase scales the database tier.
 
 ## 13. Limitations and future scope

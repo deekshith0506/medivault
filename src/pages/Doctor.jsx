@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Search, UserPlus, User, FileSignature, Upload, Send, Trash2, AlertTriangle, ClipboardList, Image as ImageIcon, PenLine, Phone, CheckCircle2, X } from 'lucide-react'
-import { useStore, createPrescription, registerPatient, med } from '../lib/store.js'
+import { useStore, createPrescription, registerPatient, med, logAllowed } from '../lib/store.js'
 import { ALLERGY_GROUPS } from '../lib/seed.js'
+import { checkInteractions } from '../lib/interactions.js'
+import InteractionAlerts from '../components/InteractionAlerts.jsx'
 import { stockMap, ago, fmtDate } from '../lib/analytics.js'
 import { Card, CardHeader, Badge, PageHeader, Tabs, Modal, Empty, useToast, SCHEDULE_TONE, cx } from '../components/ui.jsx'
 import { QuickAdd } from './Scan.jsx'
@@ -70,8 +72,15 @@ export default function Doctor() {
   const upd = (id, patch) => setLines(lines.map((l) => { if (l.medicineId !== id) return l; const n = { ...l, ...patch }; if (!('qty' in patch)) n.qty = autoQty(med(id), n.dose, n.days); return n }))
   const reset = () => { setLines([]); setImage(null); setDiagnosis(''); setNotes('') }
   const allergies = patient ? lines.map((l) => ({ l, a: allergyHit(patient, med(l.medicineId)) })).filter((x) => x.a) : []
+  // drug–drug interactions: the new lines against each other and against the patient's prescriptions from the last 30 days
+  const currentMeds = history.filter((r) => Date.now() - new Date(r.at) < 30 * 864e5).flatMap((r) => (r.items || []).map((i) => med(i.medicineId))).filter(Boolean)
+  const interactions = lines.length ? checkInteractions([...lines.map((l) => med(l.medicineId)), ...currentMeds.filter((m) => !lines.some((l) => l.medicineId === m.id)).map((m) => ({ ...m, current: true }))])
+    .filter((w) => !(w.a.current && w.b.current)) : []
 
   const send = () => {
+    const severe = interactions.filter((w) => w.severity === 'severe')
+    if (severe.length && !window.confirm(`Severe interaction: ${severe.map((w) => `${w.a.name} + ${w.b.name}`).join(', ')}.\n\n${severe[0].risk}\n\nSend this prescription anyway? Your decision will be recorded in the audit trail.`)) return
+    if (severe.length) logAllowed('prescription.interaction.override', `${patient?.pid || ''} · ${severe.map((w) => `${w.a.name} + ${w.b.name}`).join(', ')}`)
     const r = createPrescription({ patientId: pid, items: mode === 'write' ? lines : [], image: mode === 'upload' ? image : null, diagnosis, notes })
     if (!r.ok) return toast({ tone: 'error', title: 'Not sent', desc: r.reason })
     setSent(r.rx); reset(); toast({ title: `${r.rx.id} sent to ${patient.name}`, desc: `Visible in the patient's app and the pharmacy queue · SMS sent to ${patient.phone}` })
@@ -130,6 +139,7 @@ export default function Doctor() {
               {mode === 'write' ? (
                 <>
                   <div><label className="label">Add medicine (name, generic or brand)</label><QuickAdd medicines={s.medicines} onPick={addLine} placeholder="Type Dolo, Pan D, Montek, Amoxicillin…" /></div>
+                  <InteractionAlerts warnings={interactions} />
                   {allergies.map(({ l, a }) => <div key={l.medicineId} className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-600 dark:text-rose-400"><AlertTriangle size={16} /><b>Allergy alert:</b> {patient.name} is allergic to {a} — {med(l.medicineId).name} belongs to this group.</div>)}
                   <div className="space-y-2">
                     {lines.map((l, i) => { const m = med(l.medicineId); const st = stock[m.id] || 0; return (

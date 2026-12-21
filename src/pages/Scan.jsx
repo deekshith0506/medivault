@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ScanLine, FileText, Camera, CameraOff, Upload, Trash2, Minus, Plus, Zap, Printer, Sparkles, PackagePlus, Truck, Loader2, Wand2, ScanText, AlertTriangle, Search, ZoomIn, CheckCircle2, HelpCircle } from 'lucide-react'
-import { useStore, issueMedicine, med } from '../lib/store.js'
+import { useStore, issueMedicine, med, logAllowed } from '../lib/store.js'
+import { checkInteractions, hasSevere } from '../lib/interactions.js'
+import InteractionAlerts from '../components/InteractionAlerts.jsx'
 import { can } from '../lib/rbac.js'
 import { allocateFEFO, expiryStatus } from '../lib/fefo.js'
 import { inr } from '../lib/analytics.js'
@@ -212,9 +214,15 @@ export default function Scan() {
   const plan = useMemo(() => cart.map((c) => ({ ...c, m: med(c.medicineId), a: allocateFEFO(s.batches, c.medicineId, c.qty) })), [cart, s.batches])
   const total = plan.reduce((a, p) => a + p.qty * p.m.price, 0)
   const needsRx = plan.some((p) => p.m.schedule !== 'OTC')
+  const interactions = useMemo(() => checkInteractions(plan.map((p) => p.m)), [plan])
+  const severe = hasSevere(interactions)
+  const [ack, setAck] = useState(false)
+  useEffect(() => setAck(false), [cart.length])
   const nothingFound = rx.img && !rx.busy && rx.source && !cart.length && !rx.unmatched.length
 
   const dispatch = async () => {
+    if (severe && !ack) return
+    if (severe) logAllowed('inventory.interaction.override', `${rxRef || 'no Rx'} · ${interactions.filter((w) => w.severity === 'severe').map((w) => `${w.a.name} + ${w.b.name}`).join(', ')}`)
     const r = await issueMedicine({ items: cart.map(({ medicineId, qty }) => ({ medicineId, qty })), rxRef: rxRef.trim() || null, patient })
     setResult(r)
     if (r.ok) { setCart([]); setRxRef(''); setPatient(''); setRx({ img: null, busy: false, stage: '', progress: 0, text: '', source: null, unmatched: [], rows: [], error: '', notRx: false }) }
@@ -366,13 +374,15 @@ export default function Scan() {
                 {!cart.length && <Empty icon={ScanLine} title="Cart is empty" sub="Scan a barcode or prescription to begin" />}
               </div>
               <div className="space-y-3 border-t border-slate-100 p-5 dark:border-white/5">
+                <InteractionAlerts warnings={interactions} />
+                {severe && <label className="flex items-start gap-2 rounded-xl bg-rose-500/5 p-3 text-sm"><input type="checkbox" className="mt-0.5" checked={ack} onChange={(e) => setAck(e.target.checked)} /><span>I have confirmed this combination with the prescriber. <span className="muted">(Recorded in the audit trail.)</span></span></label>}
                 <div className="grid grid-cols-2 gap-3">
                   <div><label className="label">Prescription ref {needsRx && <span className="text-rose-500">* required</span>}</label><input className={cx('input', needsRx && !rxRef && 'border-rose-400')} placeholder="RX-…" value={rxRef} onChange={(e) => setRxRef(e.target.value)} /></div>
                   <div><label className="label">Patient</label><input className="input" placeholder="Name" value={patient} onChange={(e) => setPatient(e.target.value)} /></div>
                 </div>
                 {needsRx && !rxRef && rx.img && <button className="text-xs font-medium text-brand-600 dark:text-brand-400" onClick={() => setRxRef('RX-SCAN-' + Date.now().toString().slice(-5))}>Use the scanned prescription as reference</button>}
                 <div className="flex items-center justify-between"><span className="muted">Total</span><span className="font-display text-2xl font-bold">{inr(total)}</span></div>
-                <button disabled={!cart.length} className="btn-primary w-full !py-3" onClick={dispatch}><Zap size={16} /> Run issue algorithm & dispatch</button>
+                <button disabled={!cart.length || (severe && !ack)} className="btn-primary w-full !py-3" onClick={dispatch}><Zap size={16} /> Run issue algorithm & dispatch</button>
               </div>
             </>
           )}

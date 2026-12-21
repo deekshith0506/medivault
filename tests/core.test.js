@@ -107,3 +107,31 @@ describe('Smart reorder', () => {
     expect(r.stock).toBe(0); expect(r.urgency).toBe('out')
   })
 })
+
+import { checkInteractions, tagsOf } from '../src/lib/interactions.js'
+describe('Drug–drug interactions', () => {
+  const M = (n) => MEDICINES.find((m) => m.name === n)
+  const sev = (...names) => checkInteractions(names.map(M))[0]?.severity
+  it('opioid + benzodiazepine is severe', () => { expect(sev('Morphine Sulphate', 'Alprazolam')).toBe('severe'); expect(sev('Tramadol', 'Alprazolam')).toBe('severe') })
+  it('two opioids is severe', () => { expect(sev('Morphine Sulphate', 'Tramadol')).toBe('severe') })
+  it('paracetamol inside combination products is caught', () => {
+    expect(tagsOf(M('Saridon'))).toContain('paracetamol')
+    expect(sev('Paracetamol', 'Saridon')).toBe('major'); expect(sev('Calpol Syrup', 'Dolo Cold Syrup')).toBe('major')
+  })
+  it('ibuprofen + aspirin is major, NSAID + losartan is moderate', () => { expect(sev('Ibuprofen', 'Disprin')).toBe('major'); expect(sev('Ibuprofen', 'Losartan')).toBe('moderate') })
+  it('duplicate therapy: cetirizine + Montek LC, pantoprazole + Pan-D', () => { expect(sev('Cetirizine', 'Montek LC')).toBe('moderate'); expect(sev('Pantoprazole', 'Pan-D')).toBe('moderate') })
+  it('antacid + azithromycin is moderate', () => { expect(sev('Digene Gel', 'Azithromycin')).toBe('moderate') })
+  it('safe pairs give no warning', () => { expect(checkInteractions([M('Paracetamol'), M('Cetirizine')])).toEqual([]); expect(checkInteractions([M('Metformin'), M('Atorvastatin')])).toEqual([]) })
+  it('most severe warning comes first and each pair is reported once', () => {
+    const w = checkInteractions([M('Ibuprofen'), M('Losartan'), M('Morphine Sulphate'), M('Alprazolam')])
+    expect(w[0].severity).toBe('severe'); expect(new Set(w.map((x) => x.a.id + x.b.id)).size).toBe(w.length)
+  })
+})
+describe('Assistant answers interaction questions', () => {
+  const state = { medicines: MEDICINES, batches: [], users: USERS, orders: [], prescriptions: [], transactions: [], audit: [], backups: [], schedules: [], pharmacies: [], network: [] }
+  const ask = (q, role = 'patient') => answer(q, state, USERS.find((u) => u.role === role)).text.toLowerCase()
+  it('"can I take ibuprofen with disprin"', () => { expect(ask('can I take ibuprofen with disprin?')).toMatch(/major interaction/) })
+  it('brand names work: "dolo and saridon together"', () => { expect(ask('is it ok to take dolo and saridon together')).toMatch(/paracetamol/) })
+  it('pharmacist gets the clinical advice', () => { expect(ask('tramadol with alprazolam', 'pharmacist')).toMatch(/severe.*what to do/s) })
+  it('safe pair says no known interaction', () => { expect(ask('can i take paracetamol with cetirizine')).toMatch(/no known interaction/) })
+})

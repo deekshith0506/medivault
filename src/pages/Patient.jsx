@@ -6,6 +6,8 @@ import { useStore, placeOrder, cancelOrder, med, takeCartQueue } from '../lib/st
 import { stockMap, inr, ago, fmtDate } from '../lib/analytics.js'
 import { Card, CardHeader, Badge, Tabs, useToast, Empty, cx } from '../components/ui.jsx'
 import { RxView } from './Doctor.jsx'
+import { checkInteractions } from '../lib/interactions.js'
+import InteractionAlerts from '../components/InteractionAlerts.jsx'
 import { downloadInvoice } from '../lib/invoice.js'
 import { usePalette } from '../components/charts.jsx'
 import Scene3D from '../components/Scene3D.jsx'
@@ -170,6 +172,7 @@ export default function Patient() {
                 </div>
               ))}
               {!lines.length && <Empty icon={ShoppingBag} title="Cart is empty" sub="Add medicines to order for pickup" />}
+              <InteractionAlerts patientMode warnings={checkInteractions(lines.map((l) => l.m))} />
             </div>
             {lines.length > 0 && (
               <div className="space-y-3 border-t border-slate-100 p-5 dark:border-white/5">

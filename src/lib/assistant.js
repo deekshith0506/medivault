@@ -7,6 +7,7 @@ import { ROLES, ALLERGY_GROUPS } from './seed.js'
 import { stockMap, computeKPIs, wastageComparison, inr, fmtDate, ago } from './analytics.js'
 import { fefoOrder, expiryStatus, daysLeft } from './fefo.js'
 import { matchMedicine, rankMedicines } from './rxreader.js'
+import { checkInteractions, SEVERITY } from './interactions.js'
 
 // ---------- medicine knowledge base: what it's for · how it's usually taken · caution ----------
 const INFO = {
@@ -156,6 +157,22 @@ export function answer(input, state, user) {
 
   // 0) safety first
   if (has(t, EMERGENCY)) return { text: '🚨 **This sounds like an emergency.** Please call **108** (ambulance) or **112** right now, or go to the nearest hospital. Do not wait for an online reply.' }
+
+  // drug–drug interaction questions: "can I take ibuprofen with disprin?"
+  if (/\b(with|together|and|plus|combine|combined|combination|interact|interaction|interactions|along|same time|mix)\b/.test(t)) {
+    const found = []
+    for (const w of t.split(/[^a-z0-9-]+/).filter((x) => x.length >= 3)) {
+      const byBrand = s.medicines.find((x) => x.name.toLowerCase().split(/\s+/)[0] === w || (x.brands || []).some((b) => b.toLowerCase() === w))
+      const r = byBrand ? { m: byBrand, s: 1 } : rankMedicines(w, s.medicines)[0]
+      if (r && r.s >= 0.9 && !found.some((x) => x.id === r.m.id)) found.push(r.m)
+    }
+    if (found.length >= 2) {
+      const ws = checkInteractions(found)
+      const names = found.map((x) => `**${x.name}**`).join(' + ')
+      if (!ws.length) return { text: `I found no known interaction between ${names} in our interaction list.\n_Always follow your doctor's prescription and check with the pharmacist if you are unsure._` }
+      return { text: ws.map((w) => `${w.severity === 'severe' ? '🔴' : w.severity === 'major' ? '🟠' : w.severity === 'moderate' ? '🟡' : '⚪'} **${SEVERITY[w.severity].label} interaction: ${w.a.name} + ${w.b.name}**\n${w.risk}\n${staff ? `What to do: ${w.advice}` : 'Please do not take these together without asking your doctor or pharmacist.'}`).join('\n\n') }
+    }
+  }
 
   // entities
   const pid = raw.match(/PAT-?\s?\d{3,5}/i)?.[0]?.toUpperCase().replace(/PAT-?\s?/, 'PAT-')
