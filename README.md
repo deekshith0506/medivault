@@ -10,7 +10,7 @@
 
 A cloud-based web app for pharmacies: live stock, FEFO dispatch, prescription/barcode scanning, role-based access, automated alerts, reports and backups.
 
-**Demo users:** Samanvitha (Admin) · Chethan G H (Pharmacist) · Deeraj (Store Manager) · Dr. Eshan (Doctor) · Deekshith (Patient, PAT-1001)
+**Demo users:** Hanuman (Admin) · Chethan G H (Pharmacist) · Deeraj (Store Manager) · Dr. Eshan (Doctor) · Deekshith (Patient, PAT-1001)
 
 **Stack:** React 18 + Vite · Tailwind CSS · **Three.js (React Three Fiber)** · **Framer Motion** · **Transformers.js + Florence-2 (on-device AI)** · Recharts · Leaflet (OpenStreetMap) · Tesseract.js (OCR) · html5-qrcode · jsPDF · **Supabase** (PostgreSQL, Auth, Realtime, Storage, Edge Functions, pg_cron)
 

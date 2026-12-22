@@ -26,9 +26,12 @@ function loadSaved() {
     const saved = JSON.parse(localStorage.getItem(KEY))
     if (!saved || !Array.isArray(saved.users) || !Array.isArray(saved.medicines)) return fresh()
     const base = fresh()
-    const users = saved.users.filter((u) => u && S.ROLES[u.role])
+    // demo accounts always take their current name/email from the code, so a rename reaches returning visitors too
+    const fix = (u) => { const d = S.USERS.find((x) => x.id === u.id); return d ? { ...u, name: d.name, email: d.email } : u }
+    // cloud mode: the sign-in screen always lists the demo accounts from the code; real data loads after sign-in
+    const users = CLOUD ? base.users : saved.users.filter((u) => u && S.ROLES[u.role]).map(fix)
     if (!users.length) return base
-    const session = saved.session && S.ROLES[saved.session.role] && users.some((u) => u.id === saved.session.id) ? saved.session : null
+    const session = saved.session && S.ROLES[saved.session.role] && (CLOUD || users.some((u) => u.id === saved.session.id)) ? fix(saved.session) : null
     return { ...base, ...saved, users, session }
   } catch { return fresh() }
 }
@@ -50,7 +53,7 @@ export let welcomePending = false
 export const takeWelcome = () => { const w = welcomePending; welcomePending = false; return w }
 
 // in cloud mode only preferences + session are kept locally; data always comes from the database
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(CLOUD ? { session: state.session, theme: state.theme, palette: state.palette, users: state.users, medicines: state.medicines } : state)) } catch {} }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(CLOUD ? { session: state.session, theme: state.theme, palette: state.palette, users: S.USERS, medicines: state.medicines } : state)) } catch {} }
 export function flush() { clearTimeout(saveT); save() }
 export const getState = () => state
 export function set(patch) { state = { ...state, ...(typeof patch === 'function' ? patch(state) : patch) }; emit() }

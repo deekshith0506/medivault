@@ -16,7 +16,7 @@ export const ROLES = {
 }
 
 export const USERS = [
-  { id: 'u1', name: 'Samanvitha', email: 'samanvitha@medivault.app', role: 'admin', phone: '+91 98450 11111', active: true },
+  { id: 'u1', name: 'Hanuman', email: 'hanuman@medivault.app', role: 'admin', phone: '+91 98450 11111', active: true },
   { id: 'u2', name: 'Chethan G H', email: 'chethan@medivault.app', role: 'pharmacist', phone: '+91 98450 22222', active: true },
   { id: 'u3', name: 'Sneha Iyer', email: 'sneha@medivault.app', role: 'pharmacist', phone: '+91 98450 33333', active: true },
   { id: 'u4', name: 'Deeraj', email: 'deeraj@medivault.app', role: 'manager', phone: '+91 98450 44444', active: true },
@@ -181,7 +181,7 @@ export const SCHEDULES = [
   { id: 's1', name: 'Low-stock alert', type: 'low_stock', channel: 'email', recipients: 'chethan@medivault.app, deeraj@medivault.app', cron: '0 9 * * *', label: 'Daily · 09:00', active: true, lastRun: daysFromNow(-0.6) },
   { id: 's2', name: 'Expiry watch (≤ 30 days)', type: 'expiry', channel: 'sms', recipients: '+91 98450 22222', cron: '0 8 * * 1', label: 'Weekly · Mon 08:00', active: true, lastRun: daysFromNow(-3) },
   { id: 's3', name: 'End-of-day stock summary', type: 'daily_summary', channel: 'email', recipients: 'sneha@medivault.app', cron: '30 21 * * *', label: 'Daily · 21:30', active: true, lastRun: daysFromNow(-0.4) },
-  { id: 's4', name: 'Monthly usage & compliance report', type: 'monthly_report', channel: 'email', recipients: 'samanvitha@medivault.app', cron: '0 7 1 * *', label: 'Monthly · 1st 07:00', active: true, lastRun: daysFromNow(-15) },
+  { id: 's4', name: 'Monthly usage & compliance report', type: 'monthly_report', channel: 'email', recipients: 'hanuman@medivault.app', cron: '0 7 1 * *', label: 'Monthly · 1st 07:00', active: true, lastRun: daysFromNow(-15) },
 ]
 
 export function seedBackups() {

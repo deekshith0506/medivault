@@ -1,6 +1,6 @@
 # MediVault: Cloud-Based Medicine Management System
 
-**5th Semester Mini Project** · Team: Samanvitha · Deekshith · Chethan G H · Deeraj · Eshan
+**5th Semester Mini Project** · Team: Chethan G H · Deekshith S · Deeraj Chowdry N · Eshan S · Guide: Ms. Harshitha G S
 
 ---
 
@@ -213,9 +213,9 @@ Sample test cases:
 
 ## 11. Live demo script (5 minutes)
 1. **Login screen**: show the 3D intro and the role picker. Every account uses the password `MediVault@123`.
-2. **Samanvitha (Admin)**: dashboard KPIs, then the sidebar badge "Cloud DB connected".
+2. **Hanuman (Admin)**: dashboard KPIs, then the sidebar badge "Cloud DB connected".
 3. **Chethan (Pharmacist)**: dispense Paracetamol, and the stock drops. Then try **Amoxicillin without a prescription**: it's **blocked**.
-4. **Samanvitha → Audit log**: the blocked attempt is recorded with name and reason.
+4. **Hanuman → Security & Backup → Audit trail**: the blocked attempt is recorded with name and reason.
 5. **Deekshith (Patient)**, in a second browser: place an order. It appears instantly in Chethan's queue (realtime).
 6. **Scan**: upload a handwritten prescription, and the AI fills the cart.
 7. **Ask AI**: "why is paracetamol used?"
