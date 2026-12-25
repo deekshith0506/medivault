@@ -247,7 +247,8 @@ export default function Scan() {
           {tab === 'barcode' ? (
             <div className="mt-5">
               <div className="relative grid aspect-video place-items-center overflow-hidden rounded-2xl bg-slate-900">
-                <div id="reader" className={cx('absolute inset-0 [&_video]:h-full [&_video]:w-full [&_video]:object-cover', !cam && 'hidden')} />
+                {/* the scanner measures this box when it starts, so it must fill the frame (a grid parent would otherwise shrink it to 0x0) */}
+                <div id="reader" className={cx('absolute inset-0 h-full w-full place-self-stretch [&_video]:!h-full [&_video]:!w-full [&_video]:object-cover [&_#qr-shaded-region]:hidden', !cam && 'hidden')} />
                 {!cam && <div className="text-center text-slate-400"><Camera className="mx-auto" size={36} /><div className="mt-2 text-sm">Camera is off</div></div>}
                 <div className="pointer-events-none absolute inset-x-[18%] inset-y-[22%] rounded-xl border-2 border-brand-400/80 shadow-[0_0_0_9999px_rgba(0,0,0,.35)]"><div className="absolute inset-x-2 h-0.5 animate-scan bg-brand-400 shadow-[0_0_12px_2px_rgba(16,185,140,.8)]" /></div>
                 {last && Date.now() - last.at < 3000 && <div className="absolute bottom-3 left-3 rounded-lg bg-black/70 px-3 py-1.5 text-sm text-white">✓ {last.m.name}</div>}
