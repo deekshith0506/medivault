@@ -10,10 +10,10 @@ export default function Barcode({ code, height = 60, className }) {
   bits += '01010'
   for (let i = 7; i <= 12; i++) bits += R[d[i]]
   bits += '101'
-  const w = bits.length + 18
+  const w = bits.length + 18          // EAN-13 quiet zones: 11 modules left, 7 right
   return (
     <svg viewBox={`0 0 ${w} ${height + 12}`} className={className} style={{ background: '#fff' }}>
-      {bits.split('').map((b, i) => b === '1' && <rect key={i} x={i + 9} y={2} width={1} height={height} fill="#000" />)}
+      {bits.split('').map((b, i) => b === '1' && <rect key={i} x={i + 11} y={2} width={1} height={height} fill="#000" />)}
       <text x={w / 2} y={height + 11} textAnchor="middle" fontSize="9" fontFamily="monospace" fill="#000">{code}</text>
     </svg>
   )

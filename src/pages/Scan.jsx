@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { createPortal } from 'react-dom'
 import { ScanLine, FileText, Camera, CameraOff, Upload, Trash2, Minus, Plus, Zap, Printer, Sparkles, PackagePlus, Truck, Loader2, Wand2, ScanText, AlertTriangle, Search, ZoomIn, CheckCircle2, HelpCircle } from 'lucide-react'
 import { useStore, issueMedicine, med, logAllowed } from '../lib/store.js'
 import { checkInteractions, hasSevere } from '../lib/interactions.js'
@@ -97,6 +98,7 @@ export default function Scan() {
   const [last, setLast] = useState(null)
   const [result, setResult] = useState(null)
   const [labels, setLabels] = useState(false)
+  const [bigLabel, setBigLabel] = useState(null)   // one test label shown full screen (easy to scan from a phone)
   const [recv, setRecv] = useState(null)
   const [rx, setRx] = useState({ img: null, busy: false, stage: '', progress: 0, text: '', source: null, unmatched: [], rows: [], error: '', notRx: false })
   const [keyOpen, setKeyOpen] = useState(false)
@@ -108,7 +110,6 @@ export default function Scan() {
   useEffect(() => { if (tab === 'rx' && freeCached && !aiAvailable()) preloadFreeModel().catch(() => {}) }, [tab, freeCached])
   const [elapsed, setElapsed] = useState(0)
   useEffect(() => { if (!rx.busy) { setElapsed(0); return } const t0 = Date.now(), i = setInterval(() => setElapsed(Math.round((Date.now() - t0) / 1000)), 1000); return () => clearInterval(i) }, [rx.busy])
-  const scanner = useRef(null)
   const loc = useLocation()
 
   const add = (medicineId, qty = 1, extra = {}) => setCart((c) => c.some((x) => x.medicineId === medicineId) ? c.map((x) => (x.medicineId === medicineId ? { ...x, qty: x.qty + qty } : x)) : [...c, { medicineId, qty, ...extra }])
@@ -120,16 +121,44 @@ export default function Scan() {
     add(m.id); toast({ tone: 'info', title: `Scanned ${m.name}`, desc: 'Added to dispatch cart' })
   }
 
+  // Camera barcode scanning. Uses the browser's native BarcodeDetector when it supports EAN-13
+  // (Android, macOS, ChromeOS); otherwise ZXing-C++ compiled to WebAssembly, bundled with the app.
   useEffect(() => {
     if (!cam) return
-    let alive = true, lastCode = '', lastT = 0
-    import('html5-qrcode').then(({ Html5Qrcode }) => {
-      if (!alive) return
-      const h = new Html5Qrcode('reader'); scanner.current = h
-      h.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 280, height: 140 } }, (code) => { if (code === lastCode && Date.now() - lastT < 2500) return; lastCode = code; lastT = Date.now(); onCode(code) }, () => {})
-        .catch((e) => { toast({ tone: 'error', title: 'Camera unavailable', desc: String(e).slice(0, 120) }); setCam(false) })
-    })
-    return () => { alive = false; scanner.current?.stop().catch(() => {}).finally(() => scanner.current?.clear()); scanner.current = null }
+    let alive = true, stream = null, timer = 0, lastCode = '', lastT = 0
+    const el = document.getElementById('reader')
+    ;(async () => {
+      try {
+        const formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code']
+        let Detector = window.BarcodeDetector
+        if (Detector) { try { if (!(await Detector.getSupportedFormats()).includes('ean_13')) Detector = null } catch { Detector = null } }
+        if (!Detector) {
+          const [m, { default: wasmUrl }] = await Promise.all([import('barcode-detector/ponyfill'), import('zxing-wasm/reader/zxing_reader.wasm?url')])
+          m.prepareZXingModule({ overrides: { locateFile: (path, prefix) => (path.endsWith('.wasm') ? wasmUrl : prefix + path) } })
+          Detector = m.BarcodeDetector
+        }
+        const detector = new Detector({ formats })
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } })
+        if (!alive) { stream.getTracks().forEach((t) => t.stop()); return }
+        const v = document.createElement('video')
+        v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = stream
+        el.replaceChildren(v); await v.play()
+        const tick = async () => {
+          if (!alive) return
+          try {
+            if (v.readyState >= 2) {
+              const code = (await detector.detect(v))[0]?.rawValue
+              if (code && !(code === lastCode && Date.now() - lastT < 2500)) { lastCode = code; lastT = Date.now(); onCode(code) }
+            }
+          } catch {}
+          timer = setTimeout(tick, 120)
+        }
+        tick()
+      } catch (e) {
+        if (alive) { toast({ tone: 'error', title: 'Camera unavailable', desc: String(e?.message || e).slice(0, 120) }); setCam(false) }
+      }
+    })()
+    return () => { alive = false; clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); el?.replaceChildren() }
   }, [cam, mode])
 
   // ---------------- prescription reading ----------------
@@ -250,9 +279,10 @@ export default function Scan() {
                 {/* the scanner measures this box when it starts, so it must fill the frame (a grid parent would otherwise shrink it to 0x0) */}
                 <div id="reader" className={cx('absolute inset-0 h-full w-full place-self-stretch [&_video]:!h-full [&_video]:!w-full [&_video]:object-cover [&_#qr-shaded-region]:hidden', !cam && 'hidden')} />
                 {!cam && <div className="text-center text-slate-400"><Camera className="mx-auto" size={36} /><div className="mt-2 text-sm">Camera is off</div></div>}
-                <div className="pointer-events-none absolute inset-x-[18%] inset-y-[22%] rounded-xl border-2 border-brand-400/80 shadow-[0_0_0_9999px_rgba(0,0,0,.35)]"><div className="absolute inset-x-2 h-0.5 animate-scan bg-brand-400 shadow-[0_0_12px_2px_rgba(16,185,140,.8)]" /></div>
+                <div className="pointer-events-none absolute inset-x-[5%] inset-y-[20%] rounded-xl border-2 border-brand-400/80 shadow-[0_0_0_9999px_rgba(0,0,0,.35)]"><div className="absolute inset-x-2 h-0.5 animate-scan bg-brand-400 shadow-[0_0_12px_2px_rgba(16,185,140,.8)]" /></div>
                 {last && Date.now() - last.at < 3000 && <div className="absolute bottom-3 left-3 rounded-lg bg-black/70 px-3 py-1.5 text-sm text-white">✓ {last.m.name}</div>}
               </div>
+              <div className="mt-2 text-xs muted">Tip: hold the barcode <b>straight</b> so it fills the green box, about 15–25 cm from the webcam so it stays sharp.</div>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button className={cam ? 'btn-danger' : 'btn-primary'} onClick={() => setCam((v) => !v)}>{cam ? <><CameraOff size={16} /> Stop camera</> : <><Camera size={16} /> Start camera</>}</button>
                 <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); manual && onCode(manual); setManual('') }}>
@@ -391,10 +421,16 @@ export default function Scan() {
       </div>
 
       <Modal open={labels} wide onClose={() => setLabels(false)} title="Printable test labels (EAN-13)">
-        <p className="mb-4 text-sm muted">Print this sheet or open it on a phone, then point the webcam scanner at a label.</p>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{s.medicines.slice(0, 12).map((m) => <div key={m.id} className="rounded-xl border border-slate-200 bg-white p-2 text-center text-slate-900 dark:border-white/10"><div className="mb-1 truncate text-xs font-semibold">{m.name} {m.strength}</div><Barcode code={m.barcode} className="w-full" /></div>)}</div>
+        <p className="mb-4 text-sm muted">Print this sheet or open it on a phone, then point the webcam scanner at a label. <b>Tap a label to show it full screen</b> — the easiest way to scan from a phone.</p>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{s.medicines.slice(0, 12).map((m) => <div key={m.id} role="button" tabIndex={0} title="Show full screen" onClick={() => setBigLabel(m)} onKeyDown={(e) => e.key === 'Enter' && setBigLabel(m)} className="cursor-pointer transition hover:ring-2 hover:ring-brand-400 rounded-xl border border-slate-200 bg-white p-2 text-center text-slate-900 dark:border-white/10"><div className="mb-1 truncate text-xs font-semibold">{m.name} {m.strength}</div><Barcode code={m.barcode} className="w-full" /></div>)}</div>
         <div className="mt-4 flex justify-end"><button className="btn-primary" onClick={() => window.print()}><Printer size={16} /> Print</button></div>
       </Modal>
+      {bigLabel && createPortal(
+        <div className="fixed inset-0 z-[80] flex cursor-pointer flex-col items-center justify-center bg-white p-6 text-slate-900" onClick={() => setBigLabel(null)} role="dialog" aria-label={`Barcode for ${bigLabel.name}`}>
+          <div className="mb-4 text-center text-2xl font-bold">{bigLabel.name} {bigLabel.strength}</div>
+          <Barcode code={bigLabel.barcode} height={70} className="w-full max-w-3xl" />
+          <div className="mt-6 text-sm text-slate-500">Hold this screen straight in front of the webcam, about 20 cm away · tap anywhere to close</div>
+        </div>, document.body)}
       <Modal open={zoom} wide onClose={() => setZoom(false)} title="Prescription">{rx.img && <img src={rx.img} className="w-full rounded-xl" />}</Modal>
       <KeyModal open={keyOpen} onClose={() => { setKeyOpen(false); force((x) => x + 1) }} onSaved={() => { force((x) => x + 1); if (rx.img) setTimeout(() => runAI(), 50) }} />
       {recv && <ReceiveModal open preset={recv} onClose={() => setRecv(null)} />}
